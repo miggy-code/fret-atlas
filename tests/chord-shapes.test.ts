@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookCoverage, commonGrip, gripInForm, gripsFor, strum } from '../src/core/chord-shapes';
+import { bookCoverage, commonGrip, formGrips, gripInForm, gripsFor, strum } from '../src/core/chord-shapes';
 import type { Grip } from '../src/core/chord-shapes';
 import { parseChord } from '../src/core/harmony';
 import { mod } from '../src/core/music';
 import { defaultState } from '../src/core/state';
-import { studyChoices } from '../src/core/study';
+import { inStudy, studyChoices } from '../src/core/study';
 
 const neck = { frets: 22, lowest: 0, fourths: false };
 const chord = (symbol: string) => { const parsed = parseChord(symbol); assert.ok(parsed, symbol); return parsed; };
@@ -124,8 +124,59 @@ test('in each form of D minor the grip chosen is the CAGED shape that lives insi
   }
 });
 
+// CAGED describes every grip on the neck, so the form the melody is in holds a grip for any chord, even where the chord
+// book prints none there: the chord's tones inside the box, one to a string, the bass note lowest.
+// At the nut the forms are short, and a few chords in sharp keys (F♯m in D, C♯m in A) have no grip inside them; the
+// nearest one is taken (the test below). Every form above the nut holds every chord.
+test('every chord in a key has a grip inside every form of that key above the nut, sevenths included', () => {
+  const big = { frets: 22, lowest: 0, fourths: false };
+  // The diatonic triads and sevenths of a major key, by scale degree in semitones.
+  const DIATONIC: [number, string, string][] = [[0, '', 'maj7'], [2, 'm', 'm7'], [4, 'm', 'm7'], [5, '', 'maj7'], [7, '', '7'], [9, 'm', 'm7'], [11, 'dim', 'm7b5']];
+  for (const [key, keyName] of ROOTS.entries()) {
+    const studies = studyChoices({ ...defaultState(), frets: 22, root: key, scaleId: 'major', studyMode: 'position' })
+      // A form cut short by the nut (a fret or two of it left) holds too little for a chord.
+      .filter(s => s.anchor <= 12 && s.rows.every(r => r.right - r.left >= 2));
+    for (const study of studies) for (const [step, triad, seventh] of DIATONIC) for (const kind of [triad, seventh]) {
+      const target = chord(ROOTS[(key + step) % 12] + kind);
+      const grip = gripInForm(target, study, big);
+      const name = `${target.symbol} in ${keyName} major, form ${study.form} at fret ${study.anchor}`;
+      assert.ok(grip, `${name} has a grip`);
+      const past = grip.notes.map(n => { const row = study.rows.find(r => r.string === n.string)!; return Math.max(0, row.left - n.fret, n.fret - row.right); });
+      if (study.anchor > 0) assert.ok(Math.max(...past) === 0, `${name}: ${chart(grip)} lies inside the form`);
+    }
+  }
+});
+
+test('a grip made from the form sounds the chord with its root lowest, and a hand can hold it', () => {
+  const studies = studyChoices({ ...defaultState(), frets: 22, root: 0, scaleId: 'major', studyMode: 'position' });
+  for (const study of studies) for (const symbol of ['Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'G7', 'Am7', 'Bm7b5', 'C5', 'G5']) {
+    const target = chord(symbol);
+    for (const grip of formGrips(target, study, neck)) {
+      const name = `${symbol} form ${study.form} ${chart(grip)}`;
+      assert.equal(grip.source, 'form');
+      assert.ok(grip.notes.every(n => inStudy(n.string, n.fret, study)), `${name} is inside the form`);
+      const bass = grip.notes.reduce((low, n) => n.midi < low.midi ? n : low);
+      assert.equal(mod(bass.midi), target.root, `${name} has its root lowest`);
+      for (const tone of target.tones) if (tone.role !== 'fifth' || target.tones.length === 2)
+        assert.ok(grip.notes.some(n => mod(n.midi) === tone.pitch), `${name} sounds its ${tone.label}`);
+      const strings = grip.notes.map(n => n.string).sort((a, b) => a - b);
+      assert.equal(strings.at(-1)! - strings[0] + 1, strings.length, `${name} mutes no string between the ones it plays`);
+      const fretted = grip.notes.filter(n => n.fret > 0);
+      assert.ok(new Set(fretted.map(n => n.finger)).size <= 4 && fretted.every(n => n.finger >= 1 && n.finger <= 4), `${name} takes four fingers at most`);
+    }
+  }
+  // Power chords are in no chord book here; the form still finds them: root, fifth and octave on neighbouring strings.
+  assert.ok(studies.some(s => gripInForm(chord('C5'), s, neck)?.source === 'form'));
+});
+
+test('a form too small for the chord takes the grip nearest it, not one up the neck', () => {
+  // E major's form at the nut spans frets 0–2: no C♯m7 fits, and x46454 just above it is what a guitarist reaches for.
+  const study = studyChoices({ ...defaultState(), frets: 22, root: 4, scaleId: 'major', studyMode: 'position' }).find(s => s.anchor === 0 && s.form === 2)!;
+  assert.equal(chart(gripInForm(chord('C#m7'), study, neck)!), 'x46454');
+});
+
 test('chords with no grips, and tunings the grips do not fit, get none; a dropped tuning moves the CAGED shapes', () => {
-  assert.deepEqual(gripsFor(chord('C5'), neck), [], 'no power chords in either source yet');
+  assert.deepEqual(gripsFor(chord('C5'), neck), [], 'no power chords in either source; the form makes them (below)');
   assert.deepEqual(gripsFor(chord('Dm'), { ...neck, fourths: true }), []);
   // Tuned down a whole step, every string sounds two semitones lower, so Dm sits two frets higher. The chord book is for standard tuning.
   const dropped = gripsFor(chord('Dm'), { ...neck, lowest: 2 });
