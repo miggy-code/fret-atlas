@@ -1,7 +1,7 @@
-// Chord grips a guitarist actually holds, from two hand-made sources and nothing generated.
-// The chord book is chords-db (MIT, © 2016 David Rubert): the voicings a chord book prints for each chord, first choice
-// first. The five CAGED shapes are entered here by hand, so every chord type they cover can be found in every position,
-// and a grip can be named by the shape it is. Placing a CAGED shape only slides it to the chord's root.
+// Chord grips a guitarist holds. The chord book is chords-db (MIT, © 2016 David Rubert): the voicings a chord book prints
+// for each chord, first choice first, about four a chord. The five CAGED shapes are entered here by hand for the chords
+// players learn by shape (major, minor, 7), so a grip can be named by the shape it is. Neither covers every chord in every
+// form, but every form holds every chord: `formGrips` reads the grip off the form itself, for the forms the others miss.
 import book from '@tombatossals/chords-db/lib/guitar.json' with { type: 'json' };
 import { parseChord } from './harmony';
 import type { Chord, ChordTone } from './harmony';
@@ -19,7 +19,7 @@ export type GripNote = { string: number; fret: number; finger: number; midi: num
  * `rank` orders the chord book's grips for a chord, 0 being its first choice. `shape` names the CAGED shape it is, if any.
  */
 export type Grip = {
-  source: 'book' | 'caged'; rank: number; shape?: CagedShape; rating: GripRating; inversion: boolean;
+  source: 'book' | 'caged' | 'form'; rank: number; shape?: CagedShape; rating: GripRating; inversion: boolean;
   notes: GripNote[]; muted: number[]; barre?: { fret: number; from: number; to: number };
 };
 type Neck = Pick<State, 'frets' | 'lowest' | 'fourths'>;
@@ -164,14 +164,74 @@ export function commonGrip(chord: Chord, neck: Neck): Grip | undefined {
 }
 
 /**
- * The grip the hand finds in a form: fewest notes outside it, then a common grip over a hard one, the root in the bass,
- * the chord book's earlier choices, and the nearest.
+ * The grips a form holds for a chord: its tones inside the box, one to a string, on neighbouring strings with the bass
+ * note (the root, or a slash chord's bass) lowest. Every tone sounds but the fifth, which a full chord may leave out.
+ * Fingered the way a hand would: the first finger barring the lowest fret when it lies on several strings, the others
+ * one to a note, lowest fret first.
+ */
+export function formGrips(chord: Chord, study: Study, neck: Neck): Grip[] {
+  if (neck.fourths) return [];
+  const open = tuningFor(neck.lowest, false).midi;
+  const bass = chord.bass ?? chord.root;
+  const needed = chord.tones.filter(t => t.role !== 'fifth' || chord.tones.length === 2).map(t => t.pitch);
+  const pitches = new Set([...chord.tones.map(t => t.pitch), bass]);
+  // Per string, low E first: the frets in the box that sound a chord tone.
+  const choices = [6, 5, 4, 3, 2, 1].map(string => {
+    const row = study.rows.find(r => r.string === string);
+    if (!row) return [];
+    const frets: number[] = [];
+    for (let fret = Math.max(0, row.left); fret <= Math.min(neck.frets, row.right); fret++) if (pitches.has(mod(open[string - 1] + fret))) frets.push(fret);
+    return frets;
+  });
+  const grips: Grip[] = [];
+  // The played strings run from `low` (index from low E) to `high`; the lowest of them sounds the bass.
+  for (let low = 0; low < 6; low++) for (let high = low + 2; high < 6; high++) {
+    const span = choices.slice(low, high + 1);
+    const combos = span.reduce<number[][]>((all, frets, i) => all.flatMap(c => (i === 0 ? frets.filter(f => mod(open[5 - low] + f) === bass) : frets).map(f => [...c, f])), [[]]);
+    for (const combo of combos) {
+      const midis = combo.map((f, i) => open[5 - low - i] + f);
+      if (midis.some(m => m < midis[0]) || !needed.every(p => midis.some(m => mod(m) === p))) continue;
+      const frets: Frets = [0, 1, 2, 3, 4, 5].map(i => i < low || i > high ? null : combo[i - low]);
+      const fingers = fingering(frets);
+      if (!fingers) continue;
+      const grip = build(frets, fingers, chord, open, { source: 'form', rank: Infinity, rating: 'common' });
+      if (grip && playable(grip) && Math.max(...combo) - Math.min(...combo.filter(f => f > 0), Infinity) <= 3) grips.push(grip);
+    }
+  }
+  return grips;
+}
+
+// Fingers for frets (low E first): a barre with the first finger when the lowest fret is on several strings and nothing
+// between them is lower or open, then one finger a note, lowest fret first. Nothing when it takes more than four.
+function fingering(frets: Frets): number[] | undefined {
+  const fretted = frets.flatMap((fret, i) => fret ? [{ fret, i }] : []);
+  const fingers = frets.map(() => 0);
+  if (!fretted.length) return fingers;
+  const least = Math.min(...fretted.map(n => n.fret));
+  const atLeast = fretted.filter(n => n.fret === least);
+  const [first, last] = [atLeast[0].i, atLeast.at(-1)!.i];
+  const barred = atLeast.length > 1 && frets.slice(first, last + 1).every(f => f === null || f >= least);
+  let finger = 1;
+  if (barred) { for (const n of atLeast) fingers[n.i] = 1; finger = 2; }
+  for (const n of fretted.filter(n => !(barred && n.fret === least)).sort((a, b) => a.fret - b.fret || a.i - b.i)) fingers[n.i] = finger++;
+  return finger - 1 <= 4 ? fingers : undefined;
+}
+
+/**
+ * The grip the hand finds in a form: least reach outside it, then a common grip over a hard one, the root in the bass,
+ * the chord book's earlier choices, and the nearest. A grip read off the form, fullest first, comes after every grip the
+ * chord book or the CAGED shapes hold inside the form, and before any that leaves it.
  */
 export function gripInForm(chord: Chord, study: Study, neck: Neck): Grip | undefined {
-  const cost = (grip: Grip) => grip.notes.filter(n => !inStudy(n.string, n.fret, study)).length * 10
-    + (grip.rating === 'hard' ? 3 : 0) + (grip.inversion ? 2 : 0) + (grip.source === 'book' ? grip.rank * .5 : 1)
+  // Ten for every fret a note lies past the form, so a grip just outside beats one far up the neck.
+  const past = (n: GripNote) => { const row = study.rows.find(r => r.string === n.string); return row ? Math.max(0, row.left - n.fret, n.fret - row.right) : 1; };
+  const cost = (grip: Grip) => grip.notes.reduce((sum, n) => sum + past(n), 0) * 10
+    + (grip.rating === 'hard' ? 3 : 0) + (grip.inversion ? 2 : 0)
+    + (grip.source === 'book' ? grip.rank * .5 : grip.source === 'caged' ? 1 : 5 + (6 - grip.notes.length) * .5)
     + Math.abs(lowest(grip) - study.anchor) * .1;
-  return gripsFor(chord, neck).reduce<Grip | undefined>((best, grip) => !best || cost(grip) < cost(best) ? grip : best, undefined);
+  const known = gripsFor(chord, neck);
+  const made = formGrips(chord, study, neck).filter(grip => !known.some(k => chart(k) === chart(grip)));
+  return [...known, ...made].reduce<Grip | undefined>((best, grip) => !best || cost(grip) < cost(best) ? grip : best, undefined);
 }
 
 /** A grip strummed down: low string first, each string a moment after the one above it. */
