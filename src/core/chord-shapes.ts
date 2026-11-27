@@ -92,9 +92,9 @@ function build(frets: Frets, fingers: readonly number[], chord: Chord, open: rea
   return { ...meta, inversion: !!bass && mod(bass.midi) !== chord.root, notes, muted, ...(barre ? { barre } : {}) };
 }
 
-/** What a hand can hold: three strings or more, a finger per fretted string, four fingers each on one fret, five frets of reach. */
-function playable(grip: Grip) {
-  if (grip.notes.length < 3 || grip.notes.some(n => (n.fret === 0) !== (n.finger === 0))) return false;
+/** What a hand can hold: three strings or more (two for a power chord), a finger per fretted string, four fingers each on one fret, five frets of reach. */
+function playable(grip: Grip, fewest = 3) {
+  if (grip.notes.length < fewest || grip.notes.some(n => (n.fret === 0) !== (n.finger === 0))) return false;
   const held = new Map<number, Set<number>>();
   for (const n of grip.notes) if (n.fret > 0) held.set(n.finger, (held.get(n.finger) ?? new Set()).add(n.fret));
   if ([...held.keys()].some(f => f < 1 || f > 4) || [...held.values()].some(frets => frets.size > 1)) return false;
@@ -185,7 +185,9 @@ export function formGrips(chord: Chord, study: Study, neck: Neck): Grip[] {
   });
   const grips: Grip[] = [];
   // The played strings run from `low` (index from low E) to `high`; the lowest of them sounds the bass.
-  for (let low = 0; low < 6; low++) for (let high = low + 2; high < 6; high++) {
+  // A power chord is often just its root and fifth on two strings; every other chord takes three or more.
+  const fewest = chord.tones.length === 2 ? 2 : 3;
+  for (let low = 0; low < 6; low++) for (let high = low + fewest - 1; high < 6; high++) {
     const span = choices.slice(low, high + 1);
     const combos = span.reduce<number[][]>((all, frets, i) => all.flatMap(c => (i === 0 ? frets.filter(f => mod(open[5 - low] + f) === bass) : frets).map(f => [...c, f])), [[]]);
     for (const combo of combos) {
@@ -195,7 +197,7 @@ export function formGrips(chord: Chord, study: Study, neck: Neck): Grip[] {
       const fingers = fingering(frets);
       if (!fingers) continue;
       const grip = build(frets, fingers, chord, open, { source: 'form', rank: Infinity, rating: 'common' });
-      if (grip && playable(grip) && Math.max(...combo) - Math.min(...combo.filter(f => f > 0), Infinity) <= 3) grips.push(grip);
+      if (grip && playable(grip, fewest) && Math.max(...combo) - Math.min(...combo.filter(f => f > 0), Infinity) <= 3) grips.push(grip);
     }
   }
   return grips;
@@ -230,7 +232,11 @@ export function gripInForm(chord: Chord, study: Study, neck: Neck): Grip | undef
     + (grip.source === 'book' ? grip.rank * .5 : grip.source === 'caged' ? 1 : 5 + (6 - grip.notes.length) * .5)
     + Math.abs(lowest(grip) - study.anchor) * .1;
   const known = gripsFor(chord, neck);
-  const made = formGrips(chord, study, neck).filter(grip => !known.some(k => chart(k) === chart(grip)));
+  // With nothing in the book and nothing inside the form (a power chord on a note the scale lacks), the hand reaches a
+  // fret past the form for one.
+  const wider = { ...study, rows: study.rows.map(r => ({ ...r, left: r.left - 1, right: r.right + 1 })) };
+  const inside = formGrips(chord, study, neck);
+  const made = (inside.length || known.length ? inside : formGrips(chord, wider, neck)).filter(grip => !known.some(k => chart(k) === chart(grip)));
   return [...known, ...made].reduce<Grip | undefined>((best, grip) => !best || cost(grip) < cost(best) ? grip : best, undefined);
 }
 
