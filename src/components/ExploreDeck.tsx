@@ -18,10 +18,11 @@ export interface ChordRowProps {
   onHear: () => void;
 }
 
-/** Everything below the board in Explore: how notes look, the scale's degrees, the chord, overlays and focus. */
-export function ExploreDeck({ state, dispatch, scale, chord, customFrom, onCustomize }: Props & { scale: Scale; chord: ChordRowProps } & CustomFrom) {
+/** Everything below the board in Explore: how notes look, phrases, the scale's degrees, the chord, overlays and focus. */
+export function ExploreDeck({ state, dispatch, scale, chord, customFrom, onCustomize, phrases }: Props & { scale: Scale; chord: ChordRowProps; phrases?: ReactNode } & CustomFrom) {
   return <>
     <NoteViewBar state={state} dispatch={dispatch} />
+    {phrases}
     <section className="explore" aria-label="Explore">
       <ToneStrip state={state} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={onCustomize} />
       <ChordRow state={state} scale={scale} {...chord} />

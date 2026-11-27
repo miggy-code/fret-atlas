@@ -92,3 +92,19 @@
 @media (pointer: coarse) {
   .tone-chip { min-height: 44px; }
 }
+
+/* Phrases: a run or line played in the form shown, over chords strummed in it. */
+.phrase-panel { display: grid; gap: 12px; padding: 16px 4px 20px; border-bottom: 1px solid var(--line); }
+.phrase-panel header { display: grid; gap: 2px; }
+.phrase-panel h2 { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.phrase-panel header p, .phrase-empty { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.phrase-pick { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.phrase-pick select { height: 40px; max-width: 100%; }
+.phrase-why { margin: 0; max-width: 62ch; color: var(--ink); font-size: 14px; line-height: 1.5; }
+.phrase-now { margin: 0 0 0 8px; color: var(--muted); font-size: 13px; }
+.phrase-now b, .phrase-now em { color: var(--ink); font-style: normal; font-weight: 600; }
+.phrase-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) {
+  .phrase-panel .icon-button, .phrase-pick select { min-width: 44px; min-height: 44px; }
+  .phrase-now { flex-basis: 100%; margin: 0; }
+}

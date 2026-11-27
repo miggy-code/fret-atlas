@@ -20,6 +20,7 @@ import { MarksPanel } from './MarksPanel';
 import { PracticeDeck } from './PracticeDeck';
 import { useProgress } from './Progress';
 import { SettingsDialog } from './SettingsDialog';
+import { PhrasePanel, usePhrases } from './Phrases';
 import { RecallBar, SongBar, SongDeck, useSongs } from './Songs';
 import { FormBar, KeyScalePicker, StudyControls, StudyOptionsBar, StudyPicker } from './StudyControls';
 import { ModeTabs } from './ModeTabs';
@@ -84,6 +85,10 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const scale = scaleById(viewState.scaleId);
   const { choices, study, ghosts } = useMemo(() => deriveStudy(viewState), [viewState]);
   const shapes = useMemo(() => visibleShapes(viewState, study), [viewState, study]);
+  // A phrase plays in the atlas's own key and form, on the Explore tab only; it draws on the board as a song does.
+  const phrases = usePhrases(viewState, study, sound, tab === 'explore');
+  const phrasing = tab === 'explore' && !!phrases.board;
+  const melody = singing ? songs.board : phrasing ? phrases.board : undefined;
   const progress = useProgress(account && { initial: account.progress, onChange: account.onProgress, onClear: account.onClear });
   // Progress tracks the five pentatonic positions, so only Position view counts toward it.
   const family = scale.family;
@@ -196,12 +201,13 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     ? <div id="deck" role="tabpanel" aria-labelledby="songs-tab"><RecallBar songs={songs} /></div>
     : <SongBar songs={songs} state={state} />);
   const board = <Fretboard state={boardState} shapes={practicing ? [] : shapes} study={study} ghosts={ghosts} fitNeck={fitNeck && !singing} drill={drill.view}
-    song={singing ? songs.board : undefined} playing={singing ? songs.board?.current : playback.playing}
+    song={melody} playing={melody ? melody.current : playback.playing}
     onMark={practicing ? drill.tap : singing ? songs.tap : markNote} onInspect={practicing ? () => {} : setInspected}>
     {/* What is on the board and what the pointer is on read together, right under the neck. */}
     {!practicing && <div className="board-footer">
-      {singing && !recalling && songs.board?.chord?.grip && <ChordDiagram symbol={songs.board.chord.symbol} grip={songs.board.chord.grip} leftHanded={state.leftHanded} />}
-      <BoardLegend state={viewState} shapes={shapes} scale={scale} song={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip } : undefined} />
+      {!recalling && melody?.chord?.grip && <ChordDiagram symbol={melody.chord.symbol} grip={melody.chord.grip} leftHanded={state.leftHanded} />}
+      <BoardLegend state={viewState} shapes={shapes} scale={scale} song={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip }
+        : phrasing ? { chord: phrases.chord?.symbol, grip: phrases.board?.chord?.grip } : undefined} />
       <NoteInspector inspected={inspected} state={viewState} tuning={tuning} scale={scale} />
     </div>}
   </Fretboard>;
@@ -214,7 +220,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
         onFindNotes={() => startFind(undefined, 'find-notes')} onFind={startFind} onPlayThrough={() => playForm(true)} />
       : <ExploreDeck state={viewState} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={setCustomFrom} chord={{
         kind: chord.kind, root: chord.root, shown: chord.shown, onChange: chord.change, onToggle: chord.toggle, onHear: hearChord,
-      }} />}
+      }} phrases={<PhrasePanel phrases={phrases} state={viewState} onShowForm={() => studyDispatch({ type: 'study-mode', value: 'position' })} />} />}
   </div>;
   const tabs = <ModeTabs tab={tab} onChoose={chooseTab} />;
 
