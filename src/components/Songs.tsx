@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { strum as strumGrip } from '../core/chord-shapes';
-import type { Grip } from '../core/chord-shapes';
 import { chordDegree, romanNumeral } from '../core/harmony';
-import type { Chord, ChordRole, ChordTone } from '../core/harmony';
+import type { ChordRole } from '../core/harmony';
 import { describeNote, noteAt, position, scaleById } from '../core/music';
 import { degreeColor } from '../core/presentation';
-import { chordInForm, gripUnder, pathForSong, songView, soundingChord } from '../core/song';
+import { pathForSong, songView, soundingChord } from '../core/song';
 import type { SongLabels, SongPath } from '../core/song';
 import { phrasesOf, songInsight } from '../core/song-insight';
 import type { Phrase } from '../core/song-insight';
@@ -19,29 +17,14 @@ import { pluck, thud } from './audio';
 import { Icon, Segments, Toggle } from './controls';
 import { SongInsights } from './SongInsights';
 import { SongTimeline } from './SongTimeline';
-import { usePlayback } from './usePlayback';
-import type { Backing } from './usePlayback';
+import { pathBoard, usePathPlayer } from './usePathPlayer';
+import type { SongBoard } from './usePathPlayer';
 
-/**
- * What the board draws for a song. Listening or stepping: the current form's melody notes, the next few notes ahead and
- * the tones of the chord sounding, where the hand can reach them. Recalling: only the notes already played back.
- */
-export type SongBoard = {
-  notes: string[]; ahead: string[]; current: string | null; next: string | null; stretch: string[]; miss: string | null; recalling: boolean;
-  /** The next few notes by position, each numbered with the first step (1 = next) that plays it. */
-  steps: Record<string, number>;
-  /** `relabel` names every note on the board from this chord's root instead of from the key. */
-  /** `grip` is the one strummed and drawn; `strikes` counts its strums, so the board can flash each one. */
-  chord?: { root: number; tones: Record<string, ChordTone>; relabel: boolean; symbol: string; grip?: Grip; strikes: number };
-};
+export type { SongBoard } from './usePathPlayer';
 type Register = 'low' | 'high';
 
-const AHEAD = 4;
-const SPEEDS = [.5, .75, 1] as const;
+export const SPEEDS = [.5, .75, 1] as const;
 const MISS_SHOWN = 650;
-// The backing strums exactly the grip drawn on the board, its low string leading. A chord with no grip is not strummed:
-// nothing is heard that the board does not show.
-const strum = (grip: Grip | undefined, at: number, beat?: number): Backing[] => grip ? strumGrip(grip, at).map((b, i) => ({ ...b, strike: i === 0 ? beat : undefined })) : [];
 
 /**
  * The Songs tab's state: which melody, how it is fingered, where in it the player is, and a recall round if one is
@@ -54,17 +37,11 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
   const [speed, setSpeed] = useState<number>(1);
   const [labels, setLabels] = useState<SongLabels>('degrees');
   const [backing, setBacking] = useState(true);
-  const [strikes, setStrikes] = useState(0);
-  const [struckAt, setStruckAt] = useState<number | null>(null);
   const [loop, setLoop] = useState(false);
-  const [cursor, setCursor] = useState(0);
   const [recall, setRecall] = useState<Recall | null>(null);
   const [feedback, setFeedback] = useState('');
   // Phrases played back without a slip, for this route and this visit only.
   const [clean, setClean] = useState<number[]>([]);
-  const playback = usePlayback(sound);
-  const looping = useRef(loop);
-  looping.current = loop;
   const missTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The button that starts a recall unmounts while it runs; this asks the remounted one to take focus back.
   const refocus = useRef(false);
@@ -78,6 +55,10 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
   }, [song, homeForm, state.frets, state.lowest, state.fourths]);
   const path: SongPath | undefined = paths[register] ?? paths.low;
   const phrases = useMemo(() => path ? phrasesOf(path) : [], [path]);
+  const neck = useMemo(() => ({ frets: state.frets, lowest: state.lowest, fourths: state.fourths }), [state.frets, state.lowest, state.fourths]);
+  // A looped phrase runs to where the next one would start, so it comes round in time.
+  const player = usePathPlayer(path, neck, { sound, speed, backing, loop, loopEnd: from => { const p = phrases.find(p => p.from === from); return p && p.start + p.beats; } });
+  const { cursor, strikes, struckAt, setCursor } = player;
   const insight = useMemo(() => path && songInsight(path), [path]);
   const at = path ? Math.min(cursor, path.notes.length - 1) : 0;
   // While a phrase is played back the board follows the note wanted next, so its form is the one drawn.
@@ -91,7 +72,7 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
   // Naming notes from the chord needs a chord, and would point at the answer while a phrase is played back.
   const shown: SongLabels = labels === 'chord' && (!path?.chords.length || recall) ? 'degrees' : labels;
 
-  useEffect(() => { if (!active) { playback.stop(); setRecall(null); setFeedback(''); } }, [active]);
+  useEffect(() => { if (!active) { player.stop(); setRecall(null); setFeedback(''); } }, [active]);
   useEffect(() => () => clearTimeout(missTimer.current), []);
 
   const view = useMemo(() => path && segment ? songView(state, path, segment.study, shown) : undefined, [state, path, segment, shown]);
@@ -102,80 +83,31 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
       const ringed = recall.hinted && !recall.done ? path.notes[recall.at].id : null;
       return { notes: [...new Set(played.map(n => n.id))], ahead: ringed ? [ringed] : [], current: played.at(-1)?.id ?? null, next: ringed, stretch: [], miss: recall.miss, recalling: true, steps: {} };
     }
-    const ids = path.notes.slice(segment.from, segment.to + 1);
-    const neck = { frets: state.frets, lowest: state.lowest, fourths: state.fourths };
-    return {
-      notes: [...new Set(ids.map(n => n.id))],
-      ahead: path.notes.slice(at, at + AHEAD + 1).map(n => n.id).filter((id, k, all) => id !== all[k - 1]),
-      current: note.id,
-      next: path.notes[at + 1]?.id ?? null,
-      steps: path.notes.slice(at + 1, at + AHEAD + 1).reduceRight<Record<string, number>>((steps, n, k) => ({ ...steps, [n.id]: k + 1 }), {}),
-      stretch: [...new Set(ids.filter(n => n.stretch).map(n => n.id))],
-      miss: null, recalling: false,
-      chord: chord && (() => {
-        const tones: Record<string, ChordTone> = Object.fromEntries(chordInForm(chord.chord, segment.study, neck, path).map(p => [p.id, p.tone]));
-        // The grip in the form the melody is in: what the backing strums, so what is heard is what is drawn.
-        const grip = gripUnder(path, chord.index, at, neck);
-        return { root: chord.chord.root, relabel: shown === 'chord', symbol: chord.chord.symbol, grip, strikes, tones };
-      })(),
-    };
-  }, [path, note, segment, at, chord, shown, recall, strikes, state.frets, state.lowest, state.fourths]);
+    return pathBoard(path, at, struckAt, strikes, neck, shown === 'chord');
+  }, [path, note, segment, at, struckAt, shown, recall, strikes, neck]);
 
   const hear = (midi: number, level = 1) => { if (sound) pluck(midi, 0, level); };
-  // The grip struck is the one the board shows under that note.
-  const gripAt = (chord: number, note: number) => path ? gripUnder(path, chord, note, { frets: state.frets, lowest: state.lowest, fourths: state.fourths }) : undefined;
+  const play = player.play;
   const named = (id: string) => path ? describeNote(noteAt(id, tuning), path.root, scaleById(path.scaleId), state.spelling) : undefined;
 
-  /** Plays notes `from`..`to` in time. The cursor follows unless the board must stay as it is (hearing a phrase to recall). */
-  function play(from: number, to: number, follow: boolean, again = false) {
-    if (!path) return;
-    setStruckAt(null);
-    const notes = path.notes.slice(from, to + 1);
-    const beat = 60 / (path.tempo * speed);
-    const start = notes[0].start;
-    // A looped phrase runs to where the next one would start, so it comes round in time.
-    const looped = again ? phrases.find(p => p.from === from) : undefined;
-    const end = looped ? looped.start + looped.beats : notes[notes.length - 1].start + notes[notes.length - 1].beats;
-    // The chord is struck where it changes and on each bar line, as a strummed accompaniment would be.
-    const strikes = [...new Set([start, ...path.chords.map(c => c.start), ...path.bars])].filter(t => t >= start && t < end).sort((a, b) => a - b);
-    const chords = backing ? strikes.flatMap(t => {
-      const under = path.notes.reduce((last, n, k) => n.start <= t ? k : last, 0);
-      const struck = soundingChord(path, under, t);
-      return struck !== null ? strum(gripAt(struck, under), (t - start) * beat, t) : [];
-    }) : [];
-    playback.schedule(notes.map(n => ({ id: n.id, midi: n.midi, at: (n.start - start) * beat })), (end - notes[notes.length - 1].start) * beat,
-      () => { if (again && looping.current) play(from, to, follow, true); }, follow ? k => setCursor(from + k) : undefined, chords, struck => { setStruckAt(struck); setStrikes(n => n + 1); });
-  }
-  function go(index: number) {
-    if (!path || recall) return;
-    playback.stop();
-    setStruckAt(null);
-    const next = Math.max(0, Math.min(path.notes.length - 1, index));
-    setCursor(next);
-    hear(path.notes[next].midi);
-    // Stepping onto a note sounds its chord under it, quietly, so the ear gets the relation the labels spell out.
-    const under = path.notes[next].chord;
-    const strummed = sound && backing && under !== null ? strum(gripAt(under, next), 0) : [];
-    strummed.forEach(b => pluck(b.midi, b.at, .22));
-    if (strummed.length) setStrikes(n => n + 1);
-  }
-  function restart(change: () => void) { playback.stop(); setStruckAt(null); change(); setCursor(0); setRecall(null); setFeedback(''); setClean([]); }
+  function go(index: number) { if (path && !recall) player.go(index); }
+  function restart(change: () => void) { player.reset(); change(); setRecall(null); setFeedback(''); setClean([]); }
   function listen() {
     if (!path) return;
-    if (playback.running) { playback.stop(); return; }
+    if (player.running) { player.stop(); return; }
     if (loop && phrase) { play(phrase.from, phrase.to, true, true); return; }
     play(at >= path.notes.length - 1 ? 0 : at, path.notes.length - 1, true);
   }
 
   function beginRecall(target: Phrase | undefined = phrase) {
     if (!target) return;
-    playback.stop();
+    player.stop();
     setRecall(startRecall(target.from, target.to));
     setCursor(target.from);
     setFeedback('');
   }
   function endRecall() {
-    playback.stop();
+    player.stop();
     if (recall) setCursor(Math.min(recall.at, recall.to));
     refocus.current = true;
     setRecall(null);
@@ -217,19 +149,19 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
 
   return {
     song, path, phrases, insight, cursor: focus, note, segment, phrase, chord, view, board, register, highFits: !!paths.high, homeForm, speed, labels: shown, backing, loop,
-    running: playback.running, recall, feedback, clean, refocus,
+    running: player.running, recall, feedback, clean, refocus,
     chooseSong: (id: string) => restart(() => setSongId(id)),
     chooseHome: (form: number | null) => restart(() => setHomeForm(form)),
     chooseRegister: (value: Register) => restart(() => setRegister(value)),
-    chooseSpeed: (value: number) => { playback.stop(); setSpeed(value); },
+    chooseSpeed: (value: number) => { player.stop(); setSpeed(value); },
     chooseLabels: setLabels,
-    toggleBacking: () => { playback.stop(); setBacking(on => !on); },
+    toggleBacking: () => { player.stop(); setBacking(on => !on); },
     toggleLoop: () => setLoop(on => !on),
-    listen, tap, go, stop: playback.stop,
+    listen, tap, go, stop: player.stop,
     beginRecall, endRecall,
     hint: () => { setRecall(current => current && recallHint(current)); setFeedback('The note to play is ringed.'); },
     hearPhrase: () => { if (recall) play(recall.from, recall.to, false); },
-    recallAgain: () => { if (recall) { playback.stop(); setRecall(startRecall(recall.from, recall.to)); setCursor(recall.from); setFeedback(''); } },
+    recallAgain: () => { if (recall) { player.stop(); setRecall(startRecall(recall.from, recall.to)); setCursor(recall.from); setFeedback(''); } },
     recallNext: () => { const next = phrase && phrases[phrase.index + 1]; if (next) beginRecall(next); },
   };
 }
