@@ -49,6 +49,8 @@ test('a finished round celebrates and moves on; the best streak persists', async
   await page.getByRole('tab', { name: 'Practice' }).click();
   await page.getByRole('button', { name: 'Find notes', exact: true }).click();
   const bar = page.getByRole('region', { name: 'Practice drill' });
+  // Wait for the round to be dealt before counting its targets.
+  await expect(bar.locator('.drill-progress')).toBeVisible();
   const total = await bar.locator('.drill-progress i').count();
   // Find the answers by elimination: tap every position until the round is full.
   const ids = await page.locator('.note-node').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-note-id')!));
