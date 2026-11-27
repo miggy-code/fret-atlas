@@ -169,6 +169,22 @@ test('a grip made from the form sounds the chord with its root lowest, and a han
   assert.ok(studies.some(s => gripInForm(chord('C5'), s, neck)?.source === 'form'));
 });
 
+test('a power chord is held in every pentatonic form: root and fifth, on two strings when three do not fit', () => {
+  let pairs = 0;
+  for (const [key] of ROOTS.entries()) for (const scaleId of ['minor-pentatonic', 'major-pentatonic']) {
+    const studies = studyChoices({ ...defaultState(), frets: 22, root: key, scaleId, studyMode: 'position' }).filter(s => s.anchor > 0 && s.anchor <= 12);
+    for (const study of studies) for (const step of [0, 5, 7, 8, 10]) {
+      const target = chord(ROOTS[(key + step) % 12] + '5');
+      const grip = gripInForm(target, study, neck);
+      assert.ok(grip, `${target.symbol} in ${scaleId} ${key}, form ${study.form}`);
+      const bass = grip.notes.reduce((low, n) => n.midi < low.midi ? n : low);
+      assert.equal(mod(bass.midi), target.root, `${target.symbol}: root lowest`);
+      if (grip.notes.length === 2) pairs++;
+    }
+  }
+  assert.ok(pairs > 0, 'some are the two-string power chord');
+});
+
 test('a form too small for the chord takes the grip nearest it, not one up the neck', () => {
   // E major's form at the nut spans frets 0–2: no C♯m7 fits, and x46454 just above it is what a guitarist reaches for.
   const study = studyChoices({ ...defaultState(), frets: 22, root: 4, scaleId: 'major', studyMode: 'position' }).find(s => s.anchor === 0 && s.form === 2)!;
