@@ -1,12 +1,17 @@
 import { Icon } from './controls';
 
-export type Tab = 'explore' | 'practice' | 'songs';
+export type Tab = 'explore' | 'phrases' | 'practice' | 'songs';
 
-/** The tabs share the board; only the deck below it changes. Explore and Practice share the study controls; a song sets its own view. */
+const LABELS = { explore: 'Explore', phrases: 'Phrases', practice: 'Practice', songs: 'Songs' } as const;
+
+/**
+ * The tabs share the board; only the deck below it changes. Explore, Phrases and Practice share the study controls
+ * (a phrase is played in the key and form they show); a song sets its own view.
+ */
 export function ModeTabs({ tab, onChoose }: { tab: Tab; onChoose: (tab: Tab) => void }) {
-  return <div className="mode-tabs" role="tablist" aria-label="Mode">{(['explore', 'practice', 'songs'] as const).map(value =>
+  return <div className="mode-tabs" role="tablist" aria-label="Mode">{(['explore', 'phrases', 'practice', 'songs'] as const).map(value =>
     <button key={value} id={`${value}-tab`} type="button" role="tab" aria-selected={tab === value} aria-controls="deck" onClick={() => onChoose(value)}>
-      {value === 'explore' ? 'Explore' : value === 'practice' ? <><Icon name="target" />Practice</> : 'Songs'}
+      {value === 'practice' && <Icon name="target" />}{LABELS[value]}
     </button>)}
   </div>;
 }

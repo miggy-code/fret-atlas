@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { chordDegree } from '../core/harmony';
 import { mod, pitchName, scaleById } from '../core/music';
+import type { Scale } from '../core/music';
 import { heardMidi, placePhrase, RUN_KINDS, runPath } from '../core/phrase';
 import type { Phrase, RunKind } from '../core/phrase';
 import { PHRASES } from '../core/phrases';
@@ -9,7 +10,7 @@ import type { SongNote, SongPath } from '../core/song';
 import type { State } from '../core/state';
 import type { Study } from '../core/study';
 import { Icon, Toggle } from './controls';
-import { SPEEDS } from './Songs';
+import { CHORD_PLACE, SPEEDS } from './Songs';
 import { pathBoard, usePathPlayer } from './usePathPlayer';
 
 type Item = { id: string; title: string; why: string } & ({ phrase: Phrase; run?: never } | { run: RunKind; phrase?: never });
@@ -30,7 +31,7 @@ function played(note: SongNote, spelling: State['spelling']) {
 }
 
 /**
- * Phrases in Explore: a run or a short line played in the key and form the atlas shows, over chords strummed in that
+ * The Phrases tab: a run or a short line played in the key and form the atlas shows, over chords strummed in that
  * form. It draws on the board like a song does, but never takes the board over or changes the saved view.
  */
 export function usePhrases(state: State, study: Study | undefined, sound: boolean, active: boolean) {
@@ -84,49 +85,72 @@ export function usePhrases(state: State, study: Study | undefined, sound: boolea
 
 export type Phrases = ReturnType<typeof usePhrases>;
 
-/** The Phrases panel in the Explore deck: pick a run or phrase, read why it works, then listen or step through it. */
-export function PhrasePanel({ phrases, state, onShowForm }: { phrases: Phrases; state: State; onShowForm: (form?: number) => void }) {
+/** One group of the chooser: a button per phrase, pressed while it is chosen; pressing it again puts it away. */
+function PhraseGroup({ label, items, chosen, onChoose }: { label: string; items: Item[]; chosen?: string; onChoose: (id: string) => void }) {
+  const id = useId();
+  return <div className="phrase-group">
+    <p id={id} className="phrase-group-label">{label}</p>
+    <div className="phrase-choices" role="group" aria-labelledby={id}>{items.map(i =>
+      <button key={i.id} type="button" aria-pressed={i.id === chosen} onClick={() => onChoose(i.id === chosen ? '' : i.id)}>{i.title}</button>)}
+    </div>
+  </div>;
+}
+
+/**
+ * The Phrases tab's deck: choose a run or a lick, read why it works, then listen or step through it note by note,
+ * reading how each note is played and what it is to the chord under it.
+ */
+export function PhraseDeck({ phrases, state, scale, onShowForm }: { phrases: Phrases; state: State; scale: Scale; onShowForm: (form?: number) => void }) {
   const { items, item, path, at, chord, otherForms } = phrases;
   const note = path?.notes[at];
   const over = chord && note ? chordDegree(chord, heardMidi(note)) : undefined;
-  const how = note ? played(note, state.spelling) : '';
   const go = otherForms && nearest(otherForms, phrases.form ?? 1);
-  return <section className="phrase-panel" aria-label="Phrases">
-    <header>
+  const where = `${pitchName(state.root, state.spelling)} ${scale.name}${phrases.form && state.studyMode === 'position' ? `, form ${phrases.form}` : ''}`;
+  return <section className="phrase-deck" aria-label="Phrases">
+    <header className="phrase-intro">
       <h2>Phrases</h2>
-      <p>Lines that sound good in this form, over chords strummed in it.</p>
+      <p>Runs and licks in {where}, over chords strummed in the same form.</p>
     </header>
     {phrases.reason ? <p className="phrase-empty" role="status">{phrases.reason}
-      {phrases.formless && <> <button type="button" className="text-button" onClick={() => onShowForm()}>Show one form</button></>}</p> : <>
-      <label className="phrase-pick"><span>Phrase</span>
-        <select aria-label="Phrase" value={item?.id ?? ''} onChange={e => phrases.choose(e.target.value)}>
-          <option value="">Off</option>
-          <optgroup label="Runs">{items.filter(i => i.run).map(i => <option key={i.id} value={i.id}>{i.title}</option>)}</optgroup>
-          <optgroup label="Phrases">{items.filter(i => i.phrase).map(i => <option key={i.id} value={i.id}>{i.title}</option>)}</optgroup>
-        </select>
-      </label>
-      {item && <p className="phrase-why">{item.why}</p>}
-      {otherForms && go && <p className="phrase-empty" role="status">This lick lies in forms {listed(otherForms)}, where its hammers, slides and bends fall on the right strings.{' '}
-        <button type="button" className="text-button" onClick={() => onShowForm(go)}>Play it in form {go}</button></p>}
-      {item && !path && !otherForms && <p className="phrase-empty" role="status">This one does not fit this form on a {state.frets}-fret neck. Try another form, or a longer neck in Settings.</p>}
-      {path && note && <>
-        <div className="song-transport">
-          <button type="button" className="start-button" aria-pressed={phrases.running} onClick={phrases.listen}><Icon name={phrases.running ? 'stop' : 'play'} />{phrases.running ? 'Stop' : 'Listen'}</button>
-          <button type="button" className="icon-button" aria-label="Previous note" disabled={at === 0} onClick={() => phrases.go(at - 1)}><Icon name="previous" /></button>
-          <button type="button" className="icon-button" aria-label="Next note" disabled={at === path.notes.length - 1} onClick={() => phrases.go(at + 1)}><Icon name="next" /></button>
-          <p className="phrase-now" role="status" aria-live={phrases.running ? 'off' : 'polite'}>
-            Note {at + 1} of {path.notes.length}{how && <> · <b>{how}</b></>}
-            {chord && <> · over <b>{chord.symbol}</b>{over && <> · the {over.role ? `chord ${over.role === 'color' ? 'tone' : over.role}` : 'passing'} <em>{over.label}</em></>}</>}
-          </p>
+      {phrases.formless && <> <button type="button" className="text-button phrase-link" onClick={() => onShowForm()}>Show one form</button></>}</p>
+      : <div className="phrase-layout">
+        <div className="phrase-chooser">
+          <PhraseGroup label="Runs" items={items.filter(i => i.run)} chosen={item?.id} onChoose={phrases.choose} />
+          <PhraseGroup label="Licks" items={items.filter(i => i.phrase)} chosen={item?.id} onChoose={phrases.choose} />
         </div>
-        <div className="phrase-options">
-          <label className="song-speed"><span>Speed</span>
-            <select value={phrases.speed} onChange={e => phrases.chooseSpeed(Number(e.target.value))}>{SPEEDS.map(s => <option key={s} value={s}>{s * 100}%</option>)}</select>
-          </label>
-          <Toggle label="Loop" checked={phrases.loop} onChange={phrases.toggleLoop} />
-          <Toggle label="Chords under the line" checked={phrases.backing} onChange={phrases.toggleBacking} />
+        <div className="phrase-detail">{!item
+          ? <p className="phrase-empty">Choose a run or a lick to hear it here and follow it on the board.</p>
+          : <>
+            <h3>{item.title}</h3>
+            <p className="phrase-why">{item.why}</p>
+            {otherForms && go && <p className="phrase-empty" role="status">This lick lies in forms {listed(otherForms)}, where its hammers, slides and bends fall on the right strings.{' '}
+              <button type="button" className="text-button phrase-link" onClick={() => onShowForm(go)}>Play it in form {go}</button></p>}
+            {!path && !otherForms && <p className="phrase-empty" role="status">This one does not fit this form on a {state.frets}-fret neck. Try another form, or a longer neck in Settings.</p>}
+            {path && note && <>
+              <div className="phrase-transport">
+                <button type="button" className="start-button" aria-pressed={phrases.running} onClick={phrases.listen}><Icon name={phrases.running ? 'stop' : 'play'} />{phrases.running ? 'Stop' : 'Listen'}</button>
+                <button type="button" className="icon-button" aria-label="Previous note" disabled={at === 0} onClick={() => phrases.go(at - 1)}><Icon name="previous" /></button>
+                <button type="button" className="icon-button" aria-label="Next note" disabled={at === path.notes.length - 1} onClick={() => phrases.go(at + 1)}><Icon name="next" /></button>
+              </div>
+              <dl className="phrase-now" role="status" aria-live={phrases.running ? 'off' : 'polite'}>
+                <div><dt>Note {at + 1} of {path.notes.length}</dt>
+                  <dd><strong>{pitchName(mod(note.midi), state.spelling)}</strong><span>string {note.string} · {note.fret === 0 ? 'open' : `fret ${note.fret}`}</span></dd></div>
+                <div><dt>Played</dt><dd><strong>{played(note, state.spelling) || 'picked'}</strong></dd></div>
+                <div><dt>{chord ? <>Over <b>{chord.symbol}</b></> : 'Over the chord'}</dt>
+                  <dd>{over
+                    ? <><em className={`degree-chip ${over.role ? `is-chord-tone role-${over.role}` : 'is-passing'}`}>{over.label}</em><span>{over.role ? CHORD_PLACE[over.role] : 'passing tone'}</span></>
+                    : <span>no chord yet</span>}</dd></div>
+              </dl>
+              <div className="phrase-options">
+                <label className="song-speed"><span>Speed</span>
+                  <select value={phrases.speed} onChange={e => phrases.chooseSpeed(Number(e.target.value))}>{SPEEDS.map(s => <option key={s} value={s}>{s * 100}%</option>)}</select>
+                </label>
+                <Toggle label="Loop" checked={phrases.loop} onChange={phrases.toggleLoop} />
+                <Toggle label="Chords under the line" checked={phrases.backing} onChange={phrases.toggleBacking} />
+              </div>
+            </>}
+          </>}
         </div>
-      </>}
-    </>}
+      </div>}
   </section>;
 }

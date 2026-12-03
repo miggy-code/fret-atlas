@@ -169,7 +169,7 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
 export type Songs = ReturnType<typeof useSongs>;
 
 const KEY_PLACE = { root: 'the root', skeleton: 'pentatonic tone', added: 'added to the pentatonic', outside: 'outside the scale' } as const;
-const CHORD_PLACE: Record<ChordRole, string> = { root: 'chord root', third: 'chord third', fifth: 'chord fifth', seventh: 'chord seventh', color: 'chord tone' };
+export const CHORD_PLACE: Record<ChordRole, string> = { root: 'chord root', third: 'chord third', fifth: 'chord fifth', seventh: 'chord seventh', color: 'chord tone' };
 
 /** The current note read three ways: where it is, what it is to the key, and what it is to the chord under it. */
 function NowPanel({ songs, state }: { songs: Songs; state: State }) {

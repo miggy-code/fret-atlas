@@ -63,7 +63,8 @@
   .board-title { flex: 1 1 100%; }
   .board-title p { display: none; }
   .mode-tabs { order: 2; width: 100%; margin-left: 0; }
-  .mode-tabs button { flex: 1; justify-content: center; min-height: 44px; }
+  /* Four tabs share the row: each grows from its own width, so the longest label never pushes the row past the screen. */
+  .mode-tabs button { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; }
   .page-footer { flex-wrap: wrap; gap: 7px; padding-inline: 5px; line-height: 1.7; }
 }
 /* The top bar stays on one row: icon-only actions below 520px, then the wordmark's text yields to them. */

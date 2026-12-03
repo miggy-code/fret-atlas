@@ -20,7 +20,7 @@ import { MarksPanel } from './MarksPanel';
 import { PracticeDeck } from './PracticeDeck';
 import { useProgress } from './Progress';
 import { SettingsDialog } from './SettingsDialog';
-import { PhrasePanel, usePhrases } from './Phrases';
+import { PhraseDeck, usePhrases } from './Phrases';
 import { RecallBar, SongBar, SongDeck, useSongs } from './Songs';
 import { FormBar, KeyScalePicker, StudyControls, StudyOptionsBar, StudyPicker } from './StudyControls';
 import { ModeTabs } from './ModeTabs';
@@ -85,9 +85,9 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const scale = scaleById(viewState.scaleId);
   const { choices, study, ghosts } = useMemo(() => deriveStudy(viewState), [viewState]);
   const shapes = useMemo(() => visibleShapes(viewState, study), [viewState, study]);
-  // A phrase plays in the atlas's own key and form, on the Explore tab only; it draws on the board as a song does.
-  const phrases = usePhrases(viewState, study, sound, tab === 'explore');
-  const phrasing = tab === 'explore' && !!phrases.board;
+  // A phrase plays in the atlas's own key and form, on the Phrases tab only; it draws on the board as a song does.
+  const phrases = usePhrases(viewState, study, sound, tab === 'phrases');
+  const phrasing = tab === 'phrases' && !!phrases.board;
   const melody = singing ? songs.board : phrasing ? phrases.board : undefined;
   const progress = useProgress(account && { initial: account.progress, onChange: account.onProgress, onClear: account.onClear });
   // Progress tracks the five pentatonic positions, so only Position view counts toward it.
@@ -165,6 +165,11 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     if (action.type === 'study-mode') setConnecting(false);
     dispatch(action);
   }
+  // A phrase is played in one form: the Phrases deck offers the click that brings one back.
+  function showForm(form?: number) {
+    studyDispatch({ type: 'study-mode', value: 'position' });
+    if (form) studyDispatch({ type: 'form', value: form });
+  }
   function markNote(id: string) {
     dispatch({ type: 'mark', id });
     if (sound) pluck(position(...(id.split(':').map(Number) as [number, number]), tuning).midi);
@@ -213,6 +218,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   </Fretboard>;
   const deck = !practicing && !recalling && <div id="deck" role="tabpanel" aria-labelledby={`${tab}-tab`}>
     {tab === 'songs' ? <SongDeck songs={songs} state={state} />
+      : tab === 'phrases' ? <PhraseDeck phrases={phrases} state={viewState} scale={scale} onShowForm={showForm} />
       : tab === 'practice'
       ? <PracticeDeck state={viewState} dispatch={dispatch} scale={scale} study={study} family={family} progress={progress.progress}
         onClearProgress={progress.clear} synced={!!account} chord={{ root: chord.root, kind: chord.kind }} onChord={chord.change}
@@ -220,7 +226,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
         onFindNotes={() => startFind(undefined, 'find-notes')} onFind={startFind} onPlayThrough={() => playForm(true)} />
       : <ExploreDeck state={viewState} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={setCustomFrom} chord={{
         kind: chord.kind, root: chord.root, shown: chord.shown, onChange: chord.change, onToggle: chord.toggle, onHear: hearChord,
-      }} phrases={<PhrasePanel phrases={phrases} state={viewState} onShowForm={form => { studyDispatch({ type: 'study-mode', value: 'position' }); if (form) studyDispatch({ type: 'form', value: form }); }} />} />}
+      }} />}
   </div>;
   const tabs = <ModeTabs tab={tab} onChoose={chooseTab} />;
 

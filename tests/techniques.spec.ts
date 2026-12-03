@@ -17,15 +17,16 @@ const OPEN = [64, 59, 55, 50, 45, 40];
 const midiOf = (id: string) => { const [string, fret] = id.split(':').map(Number); return OPEN[string - 1] + fret; };
 const lit = (page: Page) => page.locator('.note-node.is-playing').getAttribute('data-note-id').then(id => id!);
 
-async function choose(page: Page, id: string) {
+async function choose(page: Page, title: string) {
   await listenIn(page);
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Scale' }).waitFor();
-  await phrases(page).getByRole('combobox', { name: 'Phrase' }).selectOption(id);
+  await page.getByRole('tab', { name: 'Phrases' }).click();
+  await phrases(page).getByRole('button', { name: title, exact: true }).click();
 }
 
 test('a hammer-on is heard as the string ringing on into the next note, and drawn as an arc', async ({ page }) => {
-  await choose(page, 'minor-hammer-pull');
+  await choose(page, 'Hammer and pull in the box');
   const panel = phrases(page);
   // A minor, form 1: A on the low E string, then hammered up to the C.
   await expect.poll(() => lit(page)).toBe('6:5');
@@ -47,7 +48,7 @@ test('a hammer-on is heard as the string ringing on into the next note, and draw
 });
 
 test('a bend lights the fret pressed and is heard at its target, and a lick names the forms it lies in', async ({ page }) => {
-  await choose(page, 'minor-bend-to-root');
+  await choose(page, 'Bend the ♭7 up to the root');
   const panel = phrases(page);
   // The G on the B string, bent a whole step up to the A.
   await expect.poll(() => lit(page)).toBe('2:8');
