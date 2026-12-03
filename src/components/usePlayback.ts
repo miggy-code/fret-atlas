@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { pluck } from './audio';
+import type { Glide } from './audio';
 
 const STEP = .2;
-export type Cue = { id: string; midi: number; at: number };
+/** A note to light at `at`. It is picked at `midi` with its `moves`, unless it is `silent`: rung on from a pick before it. */
+export type Cue = { id: string; midi: number; at: number; moves?: Glide[]; silent?: boolean };
 /** A note sounded under the run without lighting the board: an accompanying chord tone. */
 /** `strike`, on a strum's first note, is the beat it marks: the board is told as it sounds. */
 export type Backing = { midi: number; at: number; strike?: number };
@@ -25,7 +27,7 @@ export function usePlayback(sound: boolean) {
       if (note.strike !== undefined && onStrike) { const timer = setTimeout(() => onStrike(note.strike!), note.at * 1000); pending.current.push(() => clearTimeout(timer)); }
     });
     cues.forEach((cue, i) => {
-      if (sound) pending.current.push(pluck(cue.midi, cue.at, .85));
+      if (sound && !cue.silent) pending.current.push(pluck(cue.midi, cue.at, .85, cue.moves));
       const timer = setTimeout(() => { setPlayback({ kind: 'running', playing: cue.id }); onCue?.(i); }, cue.at * 1000);
       pending.current.push(() => clearTimeout(timer));
     });
