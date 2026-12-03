@@ -168,6 +168,45 @@
 .chord-share { color: var(--muted); text-align: right; }
 .chord-table th:last-child, .chord-table td:last-child { padding-right: 0; text-align: right; }
 
+/* The circle of fifths, an optional disclosure under the degree bars. It wears the board's chord color: the song's
+   chords tinted, the one sounding filled, as the grip under the melody is shaded. The key is ringed in root red. */
+.insight-stack { display: grid; gap: 16px; min-width: 0; }
+.fifths { min-width: 0; padding-top: 4px; border-top: 1px solid var(--line); }
+.fifths > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 40px; color: var(--ink); font-size: 14px; font-weight: 600; list-style: none; cursor: pointer; }
+.fifths > summary::-webkit-details-marker { display: none; }
+.fifths > summary > span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.fifths > summary::after { content: ''; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.fifths[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.fifths > summary:hover::after { border-color: var(--ink); }
+.fifths figure { display: grid; justify-items: center; gap: 10px; margin: 4px 0 0; }
+.fifths-wheel { display: block; width: 100%; max-width: 232px; height: auto; overflow: visible; }
+.fifths-cell path { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.fifths-cell text { fill: var(--muted); font-size: 11px; font-weight: 600; text-anchor: middle; }
+.fifths-cell.is-minor text { font-size: 9px; }
+.fifths-cell text.is-pair { font-size: 8.5px; }
+.fifths-cell.is-minor text.is-pair { font-size: 7px; }
+.fifths-cell.is-diatonic path { fill: color-mix(in srgb, var(--muted) 20%, var(--surface)); }
+.fifths-cell.is-diatonic text { fill: var(--ink); }
+.fifths-cell.is-used path { fill: color-mix(in srgb, var(--triad) 42%, var(--surface)); }
+.fifths-cell.is-used text { fill: var(--ink); font-weight: 700; }
+.fifths-cell.is-altered path { stroke: var(--triad); stroke-dasharray: 3 2; }
+.fifths-cell.is-key path { stroke: var(--root); stroke-width: 2.5; }
+.fifths-cell.is-now path { fill: var(--triad); stroke: var(--triad); }
+.fifths-cell.is-now text { fill: var(--on-accent); }
+.fifths-cell.is-key.is-now path { stroke: var(--root); }
+.fifths-near { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; opacity: .7; pointer-events: none; }
+.fifths-now text { text-anchor: middle; }
+.fifths-now-main { fill: var(--ink); font-size: 15px; font-weight: 700; }
+.fifths-now-sub { fill: var(--muted); font-size: 9.5px; font-weight: 600; }
+.fifths figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; color: var(--muted); font-size: 12px; }
+.fifths figcaption span { display: inline-flex; align-items: center; gap: 6px; }
+.fifths figcaption i { width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
+.fifths figcaption i.is-key { border: 2px solid var(--root); }
+.fifths figcaption i.is-diatonic { border: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent); background: color-mix(in srgb, var(--muted) 20%, var(--surface)); }
+.fifths figcaption i.is-used { border-color: transparent; background: color-mix(in srgb, var(--triad) 42%, var(--surface)); }
+.fifths figcaption i.is-now { border-color: var(--triad); background: var(--triad); }
+.fifths figcaption i.is-altered { border: 1px dashed var(--triad); background: color-mix(in srgb, var(--triad) 42%, var(--surface)); }
+
 .song-source { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .song-source a { color: var(--accent); }
 

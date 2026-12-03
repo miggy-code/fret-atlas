@@ -1,9 +1,17 @@
+import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
+import { chordPlace, fifthsCircle } from '../core/fifths';
+import { romanNumeral } from '../core/harmony';
+import type { Chord } from '../core/harmony';
 import { pitchName, scaleById, spellTone } from '../core/music';
 import type { Spelling } from '../core/music';
 import { degreeColor } from '../core/presentation';
 import type { SongPath } from '../core/song';
 import type { Insight } from '../core/song-insight';
+import { CircleOfFifths } from './CircleOfFifths';
+import { useDeviceChoice } from './usePreferences';
+
+const FIFTHS_KEY = 'fret-atlas-songs-fifths';
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const listed = (items: string[]) => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
@@ -35,21 +43,52 @@ function findings(insight: Insight, path: SongPath, spelling: Spelling) {
   return lines;
 }
 
+/**
+ * The song's key and chords on the circle of fifths, with the chord sounding lit as the song plays or steps. Optional:
+ * open by default so the chord lighting up is seen, and once closed it stays closed on this device.
+ */
+function FifthsPanel({ path, spelling, now }: { path: SongPath; spelling: Spelling; now?: Chord }) {
+  const [shown, show] = useDeviceChoice(FIFTHS_KEY, true);
+  const circle = useMemo(() => fifthsCircle(path, path.chords.map(c => c.chord), spelling), [path, spelling]);
+  const scale = scaleById(path.scaleId);
+  const key = `${circle.tonic} ${scale.id === 'major' || scale.id === 'minor' ? scale.id : scale.name}`;
+  const symbols = [...new Set(path.chords.map(c => c.chord.symbol))];
+  const altered = circle.cells.some(c => c.chords.length && !c.exact);
+  const label = `${key} is ringed. ${symbols.length ? `Chords in the song: ${listed(symbols)}.` : 'This page gives no chords.'}${now ? ` Sounding: ${now.symbol}.` : ''}`;
+  const centre = now ? { main: now.symbol, sub: romanNumeral(now, path.root) } : { main: `${circle.tonic}${circle.key.ring === 'minor' ? 'm' : ''}`, sub: 'home key' };
+  return <details className="fifths" open={shown} onToggle={event => show(event.currentTarget.open)}>
+    <summary>Circle of fifths<span>{key}{symbols.length ? ` · ${symbols.length} ${symbols.length === 1 ? 'chord' : 'chords'}` : ''}</span></summary>
+    <figure aria-label={`Circle of fifths, ${key}`}>
+      <CircleOfFifths circle={circle} now={now && chordPlace(now)} label={label} centreText={centre} />
+      <figcaption>
+        <span><i className="is-key" />Key</span>
+        <span><i className="is-diatonic" />Its neighbours</span>
+        {symbols.length > 0 && <span><i className="is-used" />In the song</span>}
+        {symbols.length > 0 && <span><i className="is-now" />Sounding</span>}
+        {altered && <span><i className="is-altered" />Shares the root and third</span>}
+      </figcaption>
+    </figure>
+  </details>;
+}
+
 /** What the melody is made of: time on each degree, what that means for the forms, and how each chord is built from the key. */
-export function SongInsights({ insight, path, spelling, onSeek }: { insight: Insight; path: SongPath; spelling: Spelling; onSeek: (index: number) => void }) {
+export function SongInsights({ insight, path, spelling, now, onSeek }: { insight: Insight; path: SongPath; spelling: Spelling; now?: Chord; onSeek: (index: number) => void }) {
   const scale = scaleById(path.scaleId);
   const top = Math.max(...insight.degrees.map(d => d.share), .0001);
   return <section className="song-insights" aria-label="In this melody">
     <h3>In this melody <span>{pitchName(path.root, spelling)} {scale.name}</span></h3>
     <div className="insight-grid">
-      <figure className="degree-bars">
-        <ol aria-label="Time on each scale degree">{insight.degrees.map(d => <li key={d.semitones} className={`is-${d.kind} ${d.count ? '' : 'is-unused'}`}
-          style={{ '--share': d.share / top, ...(d.degree ? { '--chip': degreeColor(d.degree) } : {}) } as CSSProperties}
-          title={`${d.label}: ${d.count} ${d.count === 1 ? 'note' : 'notes'}`}>
-          <span>{d.count ? percent(d.share) : '–'}</span><i aria-hidden="true" /><strong>{d.label}</strong>
-        </li>)}</ol>
-        <figcaption>Share of the melody's time on each degree of the key.</figcaption>
-      </figure>
+      <div className="insight-stack">
+        <figure className="degree-bars">
+          <ol aria-label="Time on each scale degree">{insight.degrees.map(d => <li key={d.semitones} className={`is-${d.kind} ${d.count ? '' : 'is-unused'}`}
+            style={{ '--share': d.share / top, ...(d.degree ? { '--chip': degreeColor(d.degree) } : {}) } as CSSProperties}
+            title={`${d.label}: ${d.count} ${d.count === 1 ? 'note' : 'notes'}`}>
+            <span>{d.count ? percent(d.share) : '–'}</span><i aria-hidden="true" /><strong>{d.label}</strong>
+          </li>)}</ol>
+          <figcaption>Share of the melody's time on each degree of the key.</figcaption>
+        </figure>
+        <FifthsPanel path={path} spelling={spelling} now={now} />
+      </div>
       <ul className="insight-lines">{findings(insight, path, spelling).map(line => <li key={line}>{line}</li>)}</ul>
       {insight.chords.length > 0 && <table className="chord-table">
         <caption>Each chord, built from degrees of the key</caption>

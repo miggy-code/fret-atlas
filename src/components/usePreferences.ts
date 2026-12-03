@@ -70,3 +70,16 @@ export function useAccountChanges(account: AccountView | undefined, hold: boolea
     show(appSettings(account.settings), account.progress);
   }, [account?.version, hold]);
 }
+
+/**
+ * A display choice kept on this device only, like whether an optional panel is open. Unlike theme and sound it is not
+ * an account setting: it changes nothing about the view, so losing it (storage blocked) just shows the default.
+ */
+export function useDeviceChoice(key: string, initial: boolean) {
+  const [on, setOn] = useState(() => { try { const saved = localStorage.getItem(key); return saved === null ? initial : saved === 'on'; } catch { return initial; } });
+  const choose = (value: boolean) => {
+    setOn(value);
+    try { localStorage.setItem(key, value ? 'on' : 'off'); } catch { /* The choice is optional. */ }
+  };
+  return [on, choose] as const;
+}

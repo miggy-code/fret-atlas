@@ -276,7 +276,7 @@ export function SongDeck({ songs, state }: { songs: Songs; state: State }) {
           <Toggle label="Chords under the melody" checked={songs.backing && path.chords.length > 0} disabled={!path.chords.length} onChange={songs.toggleBacking} />
         </div>
       </div>
-      <SongInsights insight={insight} path={path} spelling={state.spelling} onSeek={songs.go} />
+      <SongInsights insight={insight} path={path} spelling={state.spelling} now={songs.chord?.chord} onSeek={songs.go} />
     </>}
     <p className="song-source">{song.provenance} <a href={song.source} target="_blank" rel="noreferrer">Source</a></p>
   </section>;
