@@ -15,7 +15,8 @@ export type Key = { root: number; scaleId: ScaleId };
  * whether one of them is the cell's own triad rather than a chord sharing its root and third (B° on the Bm cell).
  */
 export type Cell = Place & { pitch: number; name: string; also?: string; key: boolean; diatonic: boolean; chords: string[]; exact: boolean };
-export type FifthsCircle = { key: Place; cells: Cell[] };
+/** `tonic` is the key's tonic spelled as its cell spells it; `signature` is the spoke its neighbourhood is centred on. */
+export type FifthsCircle = { key: Place; tonic: string; signature: number; cells: Cell[] };
 
 /** The pitch class of each spoke, clockwise from C. */
 export const FIFTHS: readonly number[] = Array.from({ length: 12 }, (_, spoke) => mod(spoke * 7));
@@ -82,5 +83,5 @@ export function fifthsCircle(key: Key, chords: readonly Chord[], spelling: Spell
       exact: here.some(p => p.place.exact),
     };
   }));
-  return { key: home, cells };
+  return { key: home, signature: sig, tonic: spell(home, spelling).name.replace(/m$/, ''), cells };
 }

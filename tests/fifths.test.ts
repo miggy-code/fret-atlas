@@ -87,3 +87,16 @@ test('every song in the catalog places all its chords and its key on the circle'
   const rising = pathForSong(songById('house-of-the-rising-sun')!, neck());
   assert.equal(fifthsCircle(rising, [], 'sharps').cells.find(c => c.key)?.name, 'Dm');
 });
+
+test('the tonic is spelled as its cell on the circle spells it', () => {
+  assert.equal(fifthsCircle({ root: 2, scaleId: 'dorian' }, [], 'sharps').tonic, 'D');
+  assert.equal(fifthsCircle({ root: 10, scaleId: 'major' }, [], 'sharps').tonic, 'B♭');
+  assert.equal(fifthsCircle({ root: 3, scaleId: 'minor' }, [], 'flats').tonic, 'E♭');
+  assert.equal(fifthsCircle({ root: 3, scaleId: 'minor' }, [], 'sharps').tonic, 'D♯');
+});
+
+test('the circle names the spoke of the key signature its neighbourhood is centred on', () => {
+  assert.equal(fifthsCircle({ root: 2, scaleId: 'minor' }, [], 'sharps').signature, 11);
+  assert.equal(fifthsCircle({ root: 2, scaleId: 'dorian' }, [], 'sharps').signature, 0);
+  assert.equal(fifthsCircle({ root: 9, scaleId: 'major' }, [], 'sharps').signature, 3);
+});
