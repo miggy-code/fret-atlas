@@ -8,6 +8,9 @@
 //   (an off-beat, or beat 2 or 4) or is a tone of the chord sounding;
 // - the one note allowed from outside the key is the blue note (♭5 in minor, ♭3 in major), passing on a weak beat.
 // A power chord (`i5`) has no third, so a phrase over one ends on its root.
+// A hammer, pull or slide keeps two notes on one string, and a bend is fretted on the top four strings, so a phrase that
+// uses them names the `forms` it lies in (the catalog test holds it to every one, in every key). A bend is heard at its
+// target, and the rules above hear it there.
 // Degrees and numerals are written as `src/core/phrase.ts` describes. Keep a phrase within about an octave and a half,
 // or it will not fit the forms.
 import type { Phrase } from './phrase';
@@ -62,6 +65,36 @@ export const PHRASES: readonly Phrase[] = [
     melody: "♭3':.5 1':.5 ♭7:.5 1':1.5 ♭7:.5 5:.5 5:.5 ♭7:.5 5:.5 4:.5 ♭3:1 1:1",
   },
   {
+    id: 'minor-bend-to-root', title: 'Bend the ♭7 up to the root', family: 'minor', tempo: 80, meter: [4, 4], forms: [1, 3, 4, 5],
+    why: 'The most played bend in rock: push the ♭7 a whole step up to the root, let it down, and pull off to the 5. The bend lands on a tone of the chord, so it sings.',
+    chords: 'i:8',
+    melody: "♭7b1':1 ♭7b1'r:1 p5:.5 ♭3:.5 4:.5 ♭3:.5 1:4",
+  },
+  {
+    id: 'minor-hammer-pull', title: 'Hammer and pull in the box', family: 'minor', tempo: 84, meter: [4, 4],
+    why: 'Pick once and let the fretting hand do the rest: a hammer-on up the string and a pull-off back make the line flow like a voice.',
+    chords: 'i:8',
+    melody: '1:.5 h♭3:.5 p1:.5 ♭3:.5 4:.5 h5:.5 p4:.5 ♭3:.5 1:4',
+  },
+  {
+    id: 'minor-slide-into-five', title: 'Slide into the 5', family: 'minor', tempo: 80, meter: [4, 4], forms: [1, 4, 5],
+    why: 'Sliding in from two frets below is the blues’ way into a note: you hear it arrive. Later the 4 slides up into the 5 the same way.',
+    chords: 'i7:8',
+    melody: '/5:1 ♭7:.5 5:.5 4:.5 /5:.5 4:.5 ♭3:.5 1:4',
+  },
+  {
+    id: 'minor-bend-and-hold', title: 'Bend, hold, release', family: 'minor', tempo: 76, meter: [4, 4], forms: [1, 2, 3, 4],
+    why: 'Hold the 4 bent up to the 5 for two beats, bend it again and let it fall, then pull off to the ♭3: a held bend lets the note cry before the line goes home.',
+    chords: 'i:8',
+    melody: '4b5:2 4b5r:1 p♭3:.5 1:.5 ♭7,:.5 1:3.5',
+  },
+  {
+    id: 'minor-push-the-third', title: 'Push the ♭3 up to the 4', family: 'minor', tempo: 92, meter: [4, 4], forms: [1, 2, 3, 5],
+    why: 'Over a power chord the ♭3 bends up to the 4 and back down: it rubs against the riff, then pulls off home to the root.',
+    chords: 'i5:8',
+    melody: '1:1 ♭3b4:1 ♭3b4r:1 p1:.5 ♭7,:.5 1:4',
+  },
+  {
     id: 'major-land-on-the-third', title: 'Land on the third', family: 'major', tempo: 84, meter: [4, 4],
     why: 'Each chord is met by one of its own tones (3, 6, 7), and the line comes to rest on the 3 of I: the sweetest place to stop.',
     chords: 'I:2 IV:2 V:2 I:2',
@@ -102,5 +135,29 @@ export const PHRASES: readonly Phrase[] = [
     why: 'The boogie climbs 1, 3, 5, 6 and turns; meet each power chord with its root or fifth and the lead walks with the band.',
     chords: 'I5:2 IV5:2 V5:2 I5:2',
     melody: "1:.5 3:.5 5:.5 6:.5 1':.5 6:.5 5:.5 3:.5 2:.5 3:.5 5:.5 3:.5 1:2",
+  },
+  {
+    id: 'major-hammer-to-the-third', title: 'Hammer on to the 3', family: 'major', tempo: 88, meter: [4, 4], forms: [1, 2, 4, 5],
+    why: 'The 2 hammered up into the 3 is the sound of country guitar: the line reaches the sweetest note of the chord without picking it.',
+    chords: 'I:8',
+    melody: '1:.5 2:.5 h3:.5 5:.5 6:.5 5:.5 3:.5 p2:.5 1:4',
+  },
+  {
+    id: 'major-bend-the-two', title: 'Bend the 2 up to the 3', family: 'major', tempo: 80, meter: [4, 4], forms: [1, 2, 3, 4],
+    why: 'Bend the 2 a whole step up to the 3, the chord’s own third; later release it and pull off to the root. A bend that lands on a chord tone sounds like a pedal steel.',
+    chords: 'I:4 IV:2 I:2',
+    melody: '2b3:1 1:.5 6,:.5 1:1 2b3r:1 p1:.5 6,:.5 1:3',
+  },
+  {
+    id: 'major-pick-and-hammer', title: 'Pick one, hammer one', family: 'major', tempo: 88, meter: [4, 4], forms: [1, 3, 5],
+    why: 'Notes in pairs, picked then hammered going up and pulled off coming down: a picked note followed by a slurred one gives the line its lilt.',
+    chords: 'I:8',
+    melody: '1:.5 h2:.5 3:.5 h5:.5 6:.5 5:.5 p3:.5 2:.5 p1:.5 6,:.5 1:3',
+  },
+  {
+    id: 'major-slide-to-the-third', title: 'Slide up to the 3', family: 'major', tempo: 84, meter: [4, 4], forms: [1, 2, 4, 5],
+    why: 'Slide from the 2 up into the 3 and hold it: the slide makes arriving on the third an event, then the line walks home to 1.',
+    chords: 'I:8',
+    melody: '1:.5 2:.5 /3:1 5:.5 3:.5 2:.5 1:.5 6,:.5 1:3.5',
   },
 ];

@@ -4,12 +4,15 @@
 // major); those, as melody or chord tones, may lie a fret past the form, where the hand reaches them, as for songs. And it sounds like it belongs: the melody holds a tone of each chord as the chord
 // arrives, ends on the last chord's root or third, and keeps to the key, leaving the pentatonic only for a passing note
 // on a weak beat or a tone of the chord sounding. The one note from outside the key is the blue note (♭5 in minor, ♭3
-// in major), and only in passing, on a weak beat.
+// in major), and only in passing, on a weak beat. A hammer, pull or slide keeps its two notes on one string, a bend is
+// fretted on the top four strings, and the rules on pitch hear a bend at its target. A phrase played with those may name
+// the forms it is written for; it must fit every one of them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { placePhrase, RUN_KINDS, runPath } from '../src/core/phrase';
 import { PHRASES } from '../src/core/phrases';
 import { mod } from '../src/core/music';
+import { heardMidi } from '../src/core/song';
 import { gripUnder } from '../src/core/song';
 import type { SongPath } from '../src/core/song';
 import { defaultState } from '../src/core/state';
@@ -29,6 +32,9 @@ const past = (study: Study, string: number, fret: number) => { const row = study
 function drawnAsHeard(path: SongPath, study: Study, name: string) {
   const scale = PENTATONIC[path.scaleId === SCALE.minor ? 'minor' : 'major'].map(s => mod(path.root + s));
   for (const n of path.notes) {
+    if (n.tech && ['hammer', 'pull', 'slide'].includes(n.tech.kind)) assert.equal(n.string, path.notes[n.index - 1].string, `${name}: note ${n.index + 1} is played on the string of the note before`);
+    if (n.tech?.kind === 'bend') assert.ok(n.string <= 4, `${name}: note ${n.index + 1} is bent on one of the top four strings`);
+    if (n.tech?.kind === 'slide-in') assert.ok(n.fret + n.tech.from >= 1, `${name}: note ${n.index + 1} slides in from a fret`);
     const reach = past(study, n.string, n.fret), inScale = scale.includes(mod(n.midi));
     assert.ok(reach === 0 || (reach === 1 && !inScale), `${name}: note ${n.index + 1} (${n.id}) lies in the form, or a fret past it for a note the scale lacks`);
     assert.equal(n.stretch, reach > 0, `${name}: note ${n.index + 1} is drawn as a stretch only when it reaches past the form`);
@@ -49,12 +55,14 @@ test('the catalog has phrases in both families, each saying why it works', () =>
   assert.ok(PHRASES.some(p => /\b[iIvV]+5\b/.test(p.chords)), 'rock phrases over power chords');
   assert.ok(PHRASES.some(p => p.melody.includes('/3')), 'phrases in triplets');
   assert.ok(PHRASES.some(p => p.family === 'minor' && p.melody.includes('♭5')) && PHRASES.some(p => p.family === 'major' && /♭3/.test(p.melody)), 'blue notes in both families');
+  for (const mark of [/(^| )h/, /(^| )p/, /(^| )[/\\]/, /\db/]) assert.ok(PHRASES.some(p => mark.test(p.melody)), `phrases use ${mark}`);
+  for (const phrase of PHRASES) if (phrase.forms) assert.ok(phrase.forms.length && phrase.forms.every(f => f >= 1 && f <= 5), `${phrase.title} names forms 1 to 5`);
   assert.equal(new Set(PHRASES.map(p => p.id)).size, PHRASES.length, 'ids are unique');
   for (const phrase of PHRASES) assert.ok(phrase.why.length > 20, `${phrase.title} says why it works`);
 });
 
-for (const phrase of PHRASES) test(`${phrase.title}: fits every form, and sounds like it belongs`, () => {
-  for (let root = 0; root < 12; root++) for (const study of forms(root, phrase.family)) {
+for (const phrase of PHRASES) test(`${phrase.title}: fits every form it is written for, and sounds like it belongs`, () => {
+  for (let root = 0; root < 12; root++) for (const study of forms(root, phrase.family).filter(s => !phrase.forms || phrase.forms.includes(s.form))) {
     const name = `${phrase.title} in key ${root}, form ${study.form} at fret ${study.anchor}`;
     const path = placePhrase(phrase, { root, scaleId: SCALE[phrase.family] }, study, neck);
     assert.ok(path, `${name}: fits inside the form`);
@@ -63,11 +71,13 @@ for (const phrase of PHRASES) test(`${phrase.title}: fits every form, and sounds
     for (const chord of path.chords) {
       const sounding = path.notes.find(n => n.start <= chord.start && n.start + n.beats > chord.start);
       assert.ok(sounding, `${name}: a note sounds as ${chord.chord.symbol} arrives`);
-      assert.ok(chord.chord.tones.some(t => t.pitch === mod(sounding.midi)), `${name}: the note as ${chord.chord.symbol} arrives is one of its tones`);
+      assert.ok(chord.chord.tones.some(t => t.pitch === mod(heardMidi(sounding))), `${name}: the note as ${chord.chord.symbol} arrives is one of its tones`);
     }
     const last = path.notes.at(-1)!, lastChord = path.chords.at(-1)!.chord;
-    assert.ok(lastChord.tones.some(t => (t.role === 'root' || t.role === 'third') && t.pitch === mod(last.midi)), `${name}: ends on the root or third of ${lastChord.symbol}`);
-    for (const n of path.notes) {
+    assert.ok(lastChord.tones.some(t => (t.role === 'root' || t.role === 'third') && t.pitch === mod(heardMidi(last))), `${name}: ends on the root or third of ${lastChord.symbol}`);
+    for (const note of path.notes) {
+      if (note.tech?.kind === 'bend') assert.ok(PARENT[phrase.family].includes(degree(note.midi)), `${name}: note ${note.index + 1} is bent from a note of the key`);
+      const n = { ...note, midi: heardMidi(note) };
       const weak = n.start % 2 !== 0;
       if (degree(n.midi) === BLUE[phrase.family]) { assert.ok(weak, `${name}: note ${n.index + 1}, the blue note, passes on a weak beat`); continue; }
       assert.ok(PARENT[phrase.family].includes(degree(n.midi)), `${name}: note ${n.index + 1} is in the key`);

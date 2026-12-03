@@ -220,7 +220,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
         onFindNotes={() => startFind(undefined, 'find-notes')} onFind={startFind} onPlayThrough={() => playForm(true)} />
       : <ExploreDeck state={viewState} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={setCustomFrom} chord={{
         kind: chord.kind, root: chord.root, shown: chord.shown, onChange: chord.change, onToggle: chord.toggle, onHear: hearChord,
-      }} phrases={<PhrasePanel phrases={phrases} state={viewState} onShowForm={() => studyDispatch({ type: 'study-mode', value: 'position' })} />} />}
+      }} phrases={<PhrasePanel phrases={phrases} state={viewState} onShowForm={form => { studyDispatch({ type: 'study-mode', value: 'position' }); if (form) studyDispatch({ type: 'form', value: form }); }} />} />}
   </div>;
   const tabs = <ModeTabs tab={tab} onChoose={chooseTab} />;
 
