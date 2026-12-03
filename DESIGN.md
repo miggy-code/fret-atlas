@@ -22,7 +22,7 @@ Implemented: custom notes; minor/major pentatonic and blues; major; natural mino
 
 ## Practice and sound
 
-- Explore, Phrases, Practice and Songs are tabs in the board header. They share the board; only the deck below it changes. Explore, Phrases and Practice share the study controls; a song sets its own key, scale and form. Explore is the complete atlas; Practice holds every drill, play-through credit and progress, so it can later be gated as a whole. Instrument settings, Share and Guide belong to no tab.
+- Explore, Practice, Songs and Phrases are tabs in the board header. They share the board; only the deck below it changes. Explore, Phrases and Practice share the study controls; a song sets its own key, scale and form. Explore is the complete atlas; Practice holds every drill, play-through credit and progress, so it can later be gated as a whole. Instrument settings, Share and Guide belong to no tab.
 - Phrases plays runs (generated from the form) and hand-written licks in the key, scale and form the study controls show, over chords strummed in that form. Its deck groups the runs and the licks as two sets of buttons (two sideways strips on a phone) beside the chosen phrase: its title and why, Listen and note-by-note stepping, and the note under the cursor read as where it is, how it is played and what it is to the chord under it. What is heard is drawn on the board; choosing or playing a phrase never changes the saved view, and leaving the tab stops it.
 
 - Sound is synthesized in the browser with a Karplus–Strong plucked string (`src/components/audio.ts`); there are no audio files. Plucks are tuned with a playback-rate correction, so even short delay lines stay in tune. A wrong drill tap plays a short muted thud.

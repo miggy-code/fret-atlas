@@ -68,10 +68,10 @@ test('a phrase plays in the form on the board, and every note heard is drawn: th
   await expect(page.locator('.song-grip')).toHaveCount(0);
 });
 
-test('phrases have their own tab, between Explore and Practice, and Explore no longer shows them', async ({ page }) => {
+test('phrases have their own tab, after Songs, and Explore no longer shows them', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Scale' }).waitFor();
-  await expect(page.getByRole('tab')).toHaveText(['Explore', 'Phrases', 'Practice', 'Songs']);
+  await expect(page.getByRole('tab')).toHaveText(['Explore', 'Practice', 'Songs', 'Phrases']);
   await expect(phrases(page)).toHaveCount(0);
   await page.getByRole('tab', { name: 'Phrases' }).click();
   await expect(page.getByRole('tab', { name: 'Phrases' })).toHaveAttribute('aria-selected', 'true');

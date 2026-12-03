@@ -9,7 +9,7 @@ const LABELS = { explore: 'Explore', phrases: 'Phrases', practice: 'Practice', s
  * (a phrase is played in the key and form they show); a song sets its own view.
  */
 export function ModeTabs({ tab, onChoose }: { tab: Tab; onChoose: (tab: Tab) => void }) {
-  return <div className="mode-tabs" role="tablist" aria-label="Mode">{(['explore', 'phrases', 'practice', 'songs'] as const).map(value =>
+  return <div className="mode-tabs" role="tablist" aria-label="Mode">{(['explore', 'practice', 'songs', 'phrases'] as const).map(value =>
     <button key={value} id={`${value}-tab`} type="button" role="tab" aria-selected={tab === value} aria-controls="deck" onClick={() => onChoose(value)}>
       {value === 'practice' && <Icon name="target" />}{LABELS[value]}
     </button>)}
