@@ -6,7 +6,8 @@ import { parseChord } from './harmony';
 import type { Chord } from './harmony';
 import { mod, noteId, pitchName, selectedPitches, STRINGS, tuningFor } from './music';
 import type { Family, Spelling } from './music';
-import type { Neck, SongChord, SongNote, SongPath } from './song';
+import type { Neck, SongChord, SongNote, SongPath, Tech } from './song';
+export { heardMidi } from './song';
 import type { Study } from './study';
 
 /**
@@ -14,9 +15,14 @@ import type { Study } from './study';
  * them (`1`, `♭3`, `5`), raised an octave by each `'` and lowered by each `,` (ABC's marks), or `r` for a rest. Octaves
  * count from the phrase's root. A chord token is a Roman numeral of the key: `I`, `iv`, `♭VII`, `V7`, `vii°`, `iiø`, and
  * a power chord `i5`. Beats may be fractions: `1/3` is a triplet eighth.
+ *
+ * A melody note may carry a guitar tab's marks for how it is played: `h5` hammers on from the note before, `p5` pulls
+ * off, `/5` and `\5` slide up and down to it (with no note before, they slide in from two frets below or above);
+ * `4b5` frets the 4 and bends it up to the 5, and `4b5r` bends and releases it. Hammers, pulls and slides keep the two
+ * notes on one string, so a lick may lie only in some forms: `forms` names them (every form when absent).
  */
-export type Phrase = { id: string; title: string; why: string; family: Family; tempo: number; meter: [number, number]; chords: string; melody: string };
-export type RunKind = 'scale' | 'threes' | 'fours' | 'thirds' | 'pedal' | 'triplets';
+export type Phrase = { id: string; title: string; why: string; family: Family; tempo: number; meter: [number, number]; chords: string; melody: string; forms?: number[] };
+export type RunKind = 'scale' | 'threes' | 'fours' | 'thirds' | 'pedal' | 'triplets' | 'legato';
 export type Key = { root: number; scaleId: string; spelling?: Spelling };
 
 const DEGREES: Record<string, number> = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
@@ -60,13 +66,57 @@ export function chordsOf(progression: string, root: number, spelling: Spelling =
   });
 }
 
-type Timed = { midi: number; start: number; beats: number };
+const DEGREE = "[♭b♯#]?[1-7][',]*";
+const NOTE = new RegExp(`^(h|p|/|\\\\)?(${DEGREE})(?:b(${DEGREE})(r)?)?$`);
+const LINKED = new Set<Tech['kind']>(['hammer', 'pull', 'slide']);
+/** A note reached from the one before on the same string, without picking. */
+export const linked = (tech?: Tech) => !!tech && LINKED.has(tech.kind);
+type Written = { semitones: number; start: number; beats: number; tech?: Tech };
+
+/** A melody's notes as semitones above the root, timed, with how each is played. Marks a hand cannot play are refused. */
+function readMelody(melody: string): Written[] {
+  const notes: Written[] = [];
+  let start = 0, before: Written | undefined;
+  for (const { thing, beats } of tokens(melody)) {
+    const at = start;
+    start = onGrid(start + beats);
+    if (thing === 'r') { before = undefined; continue; }
+    const match = NOTE.exec(thing);
+    if (!match) throw new SyntaxError(`"${thing}" is not a note`);
+    const [, mark, degree, target, release] = match;
+    const note: Written = { semitones: degreeSemitones(degree), start: at, beats };
+    const refuse = (why: string) => { throw new SyntaxError(`"${thing}": ${why}`); };
+    if (target) {
+      if (mark) refuse('a bent note takes no other mark');
+      const up = degreeSemitones(target) - note.semitones;
+      if (up < 1 || up > 2) refuse('a bend rises one or two semitones');
+      note.tech = { kind: 'bend', semitones: up, release: !!release };
+    } else if (mark && !before) {
+      if (mark === 'h' || mark === 'p') refuse('a hammer-on or pull-off needs a note before it');
+      note.tech = { kind: 'slide-in', from: mark === '/' ? -2 : 2 };
+    } else if (mark && before) {
+      if (before.tech?.kind === 'bend' && !before.tech.release) refuse('nothing links from a bend that is not released');
+      const step = note.semitones - before.semitones;
+      if (mark === 'h' && !(step >= 1 && step <= 4)) refuse('a hammer-on rises one to four frets');
+      if (mark === 'p' && !(step <= -1 && step >= -4)) refuse('a pull-off falls one to four frets');
+      if (mark === '/' && step < 1) refuse('a slide up rises');
+      if (mark === '\\' && step > -1) refuse('a slide down falls');
+      note.tech = { kind: mark === 'h' ? 'hammer' : mark === 'p' ? 'pull' : 'slide' };
+    }
+    notes.push(note);
+    before = note;
+  }
+  return notes;
+}
+
+type Timed = { midi: number; start: number; beats: number; tech?: Tech };
 type Placed = Timed & { string: number; fret: number; stretch?: boolean };
 
 /**
  * Where each pitch lies in the form, then the fingering with least travel between notes. A note of the scale lies
  * inside the form; a note the scale lacks (the ♭6 a minor pentatonic leaves out) may be reached a fret past it, as the
- * hand reaches it. Nothing if a note does not fit.
+ * hand reaches it. A bend is fretted on the top four strings, where strings bend; a slide in starts on a fret; a note
+ * reached by hammer, pull or slide is on the string of the note before. Nothing if a note does not fit.
  */
 function finger(notes: Timed[], study: Study, neck: Neck, scale: Set<number>): Placed[] | undefined {
   const tuning = tuningFor(neck.lowest, neck.fourths).midi;
@@ -74,10 +124,12 @@ function finger(notes: Timed[], study: Study, neck: Neck, scale: Set<number>): P
     const row = study.rows.find(r => r.string === string), fret = note.midi - tuning[string - 1];
     if (!row || fret < 0 || fret > neck.frets) return [];
     const past = Math.max(0, row.left - fret, fret - row.right);
+    if (note.tech?.kind === 'bend' && string > 4) return [];
+    if (note.tech?.kind === 'slide-in' && fret + note.tech.from < 1) return [];
     return past === 0 || (past === 1 && !scale.has(mod(note.midi))) ? [{ ...note, string, fret, stretch: past > 0 }] : [];
   }));
   if (!options.length || options.some(o => !o.length)) return undefined;
-  const travel = (a: Placed, b: Placed) => Math.abs(a.fret - b.fret) + Math.abs(a.string - b.string) * .5 + (b.stretch ? 1 : 0);
+  const travel = (a: Placed, b: Placed) => linked(b.tech) && a.string !== b.string ? Infinity : Math.abs(a.fret - b.fret) + Math.abs(a.string - b.string) * .5 + (b.stretch ? 1 : 0);
   let cost = options[0].map(() => 0);
   const back: number[][] = [[]];
   for (let k = 1; k < options.length; k++) {
@@ -89,6 +141,7 @@ function finger(notes: Timed[], study: Study, neck: Neck, scale: Set<number>): P
     back.push(step.map(s => s.from));
   }
   const chosen: Placed[] = [];
+  if (Math.min(...cost) === Infinity) return undefined;
   let at = cost.indexOf(Math.min(...cost));
   for (let k = options.length - 1; k >= 0; k--) { chosen.unshift(options[k][at]); at = back[k][at]; }
   return chosen;
@@ -98,7 +151,7 @@ function pathOf(placed: Placed[], chords: SongChord[], key: Key, study: Study, t
   const length = Math.max(...placed.map(n => n.start + n.beats), ...chords.map(c => c.start + c.beats));
   const perBar = meter[0] * 4 / meter[1];
   const chordAt = (beat: number) => chords.filter(c => c.start <= beat).at(-1)?.index ?? null;
-  const notes: SongNote[] = placed.map((n, index) => ({ index, midi: n.midi, start: n.start, beats: n.beats, id: noteId(n.string, n.fret), string: n.string, fret: n.fret, segment: 0, stretch: !!n.stretch, chord: chordAt(n.start) }));
+  const notes: SongNote[] = placed.map((n, index) => ({ index, midi: n.midi, start: n.start, beats: n.beats, id: noteId(n.string, n.fret), string: n.string, fret: n.fret, segment: 0, stretch: !!n.stretch, chord: chordAt(n.start), ...(n.tech && { tech: n.tech }) }));
   return {
     root: key.root, scaleId: key.scaleId, tempo, meter, length, notes, chords,
     bars: Array.from({ length: Math.ceil(length / perBar) }, (_, k) => k * perBar),
@@ -117,16 +170,11 @@ function roots(root: number, neck: Neck) {
 
 /** The phrase in this key, in this form: at the lowest octave where every note lies inside the form, or nothing. */
 export function placePhrase(phrase: Phrase, key: Key, study: Study, neck: Neck): SongPath | undefined {
-  let start = 0;
-  const written = tokens(phrase.melody).flatMap(({ thing, beats }) => {
-    const at = start;
-    start = onGrid(start + beats);
-    return thing === 'r' ? [] : [{ semitones: degreeSemitones(thing), start: at, beats }];
-  });
+  const written = readMelody(phrase.melody);
   const chords = chordsOf(phrase.chords, key.root, key.spelling);
   const scale = new Set(selectedPitches({ root: key.root, scaleId: key.scaleId, customPitches: [] }));
   for (const base of roots(key.root, neck)) {
-    const placed = finger(written.map(n => ({ midi: base + n.semitones, start: n.start, beats: n.beats })), study, neck, scale);
+    const placed = finger(written.map(n => ({ midi: base + n.semitones, start: n.start, beats: n.beats, tech: n.tech })), study, neck, scale);
     if (placed) return pathOf(placed, chords, key, study, phrase.tempo, phrase.meter);
   }
   return undefined;
@@ -138,6 +186,7 @@ export const RUN_KINDS: readonly { kind: RunKind; title: string; why: string }[]
   { kind: 'fours', title: 'In fours', why: 'The same idea in groups of four, falling evenly on the beat.' },
   { kind: 'thirds', title: 'In thirds', why: 'Skip a note, step back: wider leaps that still sound like the scale.' },
   { kind: 'pedal', title: 'Pedal on the root', why: 'The low root struck between every note of the climb: the line rises over a note that never moves, a rock and metal staple.' },
+  { kind: 'legato', title: 'Hammer up, pull down', why: 'Pick the first note on each string and hammer on the next; coming down, pull off: the line flows instead of being picked note by note.' },
   { kind: 'triplets', title: 'Falling triplets', why: 'Three down, step back, three down, in triplets from the top root: the fast descending run of rock solos.' },
 ];
 
@@ -163,13 +212,15 @@ export function runPath(kind: RunKind, key: Key, family: Family, study: Study, n
   if (rootsIn.length < 2) return undefined;
   const line = scale.filter(m => m >= rootsIn[0] && m <= rootsIn.at(-1)!);
   const groups = (notes: number[], size: number) => notes.slice(0, notes.length - size + 1).flatMap((_, i) => notes.slice(i, i + size));
-  const order = kind === 'scale' ? [...line, ...line.slice(0, -1).reverse()]
+  const order = kind === 'scale' || kind === 'legato' ? [...line, ...line.slice(0, -1).reverse()]
     : kind === 'threes' ? groups(line, 3) : kind === 'fours' ? groups(line, 4)
     : kind === 'pedal' ? line.slice(1).flatMap(m => [line[0], m])
     : kind === 'triplets' ? groups([...line].reverse(), 3)
     : [...line.slice(0, -2).flatMap((m, i) => [m, line[i + 2]])];
   const step = kind === 'pedal' ? .25 : kind === 'triplets' ? 1 / 3 : .5;
   const placed: Placed[] = order.map((midi, k) => ({ midi, ...byMidi.get(midi)!, start: onGrid(k * step), beats: k === order.length - 1 ? 2 : step }));
+  // Legato: a note on the string of the one before is hammered on going up and pulled off coming down.
+  if (kind === 'legato') placed.forEach((n, k) => { const before = placed[k - 1]; if (before?.string === n.string) n.tech = { kind: n.midi > before.midi ? 'hammer' : 'pull' }; });
   const perBar = 4;
   const length = Math.ceil((placed.at(-1)!.start + 2) / perBar) * perBar;
   const chords = chordsOf(`${family === 'minor' ? 'i' : 'I'}:${length}`, key.root, key.spelling);

@@ -14,13 +14,22 @@ import type { Study } from './study';
 
 export type Transition = 'pivot' | 'slide' | 'shift';
 /** `chord` indexes the path's chords: the one sounding as the note starts, or null before the first. */
-export type SongNote = { index: number; midi: number; start: number; beats: number; id: string; string: number; fret: number; segment: number; stretch: boolean; chord: number | null };
+/**
+ * How a note is played when it is not simply picked. `hammer`, `pull` and `slide` reach it from the note before on the
+ * same string without picking again; `slide-in` picks `from` frets away and slides in; `bend` frets the note and bends
+ * it up `semitones`, and back down if it `release`s.
+ */
+export type Tech = { kind: 'hammer' | 'pull' | 'slide' } | { kind: 'slide-in'; from: number } | { kind: 'bend'; semitones: number; release: boolean };
+/** `midi` is the pitch fretted at `string:fret`; a bend is heard higher (`heardMidi`). */
+export type SongNote = { index: number; midi: number; start: number; beats: number; id: string; string: number; fret: number; segment: number; stretch: boolean; chord: number | null; tech?: Tech };
 /** A run of notes played in one form placement. `change` says how the hand got here from the previous segment. */
 export type Segment = { index: number; study: Study; from: number; to: number; start: number; beats: number; change?: Transition };
 /** A chord from the song's page and how long it lasts; one written again bar after bar is a single span. */
 export type SongChord = { index: number; chord: Chord; start: number; beats: number };
 export type SongPath = { root: number; scaleId: string; tempo: number; meter: [number, number]; length: number; bars: number[]; notes: SongNote[]; segments: Segment[]; chords: SongChord[] };
 export type Neck = Pick<State, 'frets' | 'lowest' | 'fourths'>;
+/** The pitch a note is heard at: a bent note at the top of its bend. */
+export const heardMidi = (note: Pick<SongNote, 'midi' | 'tech'>) => note.midi + (note.tech?.kind === 'bend' ? note.tech.semitones : 0);
 
 /** How a song names its notes: by degree of the key (colored), by letter, or from the root of the chord sounding. */
 export type SongLabels = 'degrees' | 'names' | 'chord';
