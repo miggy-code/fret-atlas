@@ -73,6 +73,8 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
   const shown: SongLabels = labels === 'chord' && (!path?.chords.length || recall) ? 'degrees' : labels;
 
   useEffect(() => { if (!active) { player.stop(); setRecall(null); setFeedback(''); } }, [active]);
+  // A recall round and the phrases played cleanly belong to one route; the player has stopped for the new one.
+  useEffect(() => { setRecall(null); setFeedback(''); setClean([]); }, [path]);
   useEffect(() => () => clearTimeout(missTimer.current), []);
 
   const view = useMemo(() => path && segment ? songView(state, path, segment.study, shown) : undefined, [state, path, segment, shown]);

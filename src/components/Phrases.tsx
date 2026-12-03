@@ -60,7 +60,6 @@ export function usePhrases(state: State, study: Study | undefined, sound: boolea
     // The study is rebuilt with the view; its id says when it is another form.
   }, [item, reason, otherForms, study?.id, family, state.root, state.scaleId, state.spelling, neck]);
   const player = usePathPlayer(path, neck, { sound, speed, backing, loop, loopEnd: () => path?.length });
-  useEffect(() => { player.reset(); }, [path]);
   useEffect(() => { if (!active) player.stop(); }, [active]);
   const at = path ? Math.min(player.cursor, path.notes.length - 1) : 0;
   const board = useMemo(() => path && active ? pathBoard(path, at, player.struckAt, player.strikes, neck) : undefined,

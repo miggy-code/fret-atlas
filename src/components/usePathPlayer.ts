@@ -1,16 +1,14 @@
-import { useRef, useState } from 'react';
-import { articulate } from '../core/articulation';
-import type { Move } from '../core/articulation';
-import { strum as strumGrip } from '../core/chord-shapes';
+import { useEffect, useRef, useState } from 'react';
+import { strum } from '../core/chord-shapes';
 import { linked } from '../core/phrase';
 import type { Grip } from '../core/chord-shapes';
 import type { ChordTone } from '../core/harmony';
+import { performance } from '../core/performance';
 import { chordInForm, gripUnder, soundingChord } from '../core/song';
 import type { Neck, SongNote, SongPath, Tech } from '../core/song';
 import { noteId } from '../core/music';
 import { pluck } from './audio';
 import { usePlayback } from './usePlayback';
-import type { Backing } from './usePlayback';
 
 /**
  * What the board draws for a melody on a path (a song or a phrase). Listening or stepping: the current form's melody
@@ -51,10 +49,6 @@ function markOf(note: SongNote, before?: SongNote): BoardMark[] {
 }
 
 const AHEAD = 4;
-const inSeconds = (moves: Move[], beat: number) => moves.map(m => ({ at: m.at * beat, midi: m.midi, glide: m.glide * beat }));
-// The backing strums exactly the grip drawn on the board, its low string leading. A chord with no grip is not strummed:
-// nothing is heard that the board does not show.
-const strum = (grip: Grip | undefined, at: number, beat?: number): Backing[] => grip ? strumGrip(grip, at).map((b, i) => ({ ...b, strike: i === 0 ? beat : undefined })) : [];
 
 /**
  * The board for a path with the cursor on note `at`: the notes of its form, the few ahead, and the chord sounding
@@ -99,27 +93,26 @@ export function usePathPlayer(path: SongPath | undefined, neck: Neck, { sound, s
   // The grip struck is the one the board shows under that note.
   const gripAt = (chord: number, note: number) => path ? gripUnder(path, chord, note, neck) : undefined;
 
-  /** Plays notes `from`..`to` in time. The cursor follows unless the board must stay as it is (hearing a phrase to recall). */
+  // A new path (another song or phrase, or the same one re-fingered for a changed neck) ends whatever was playing the
+  // old one, wherever the change came from.
+  useEffect(() => { playback.stop(); setStruckAt(null); setCursor(0); }, [path]);
+
+  /**
+   * Plays notes `from`..`to` in time. The cursor follows unless the board must stay as it is (hearing a phrase to
+   * recall). The board takes every chord change from the timeline, strummed or not; the backing strums exactly the grip
+   * drawn, and a chord with no grip is not strummed: nothing is heard that the board does not show.
+   */
   function play(from: number, to: number, follow: boolean, again = false) {
     if (!path) return;
     setStruckAt(null);
-    const notes = path.notes.slice(from, to + 1);
-    const beat = 60 / (path.tempo * speed);
-    const start = notes[0].start;
     // A loop runs to where it would start again, so it comes round in time.
-    const end = (again ? loopEnd?.(from) : undefined) ?? notes[notes.length - 1].start + notes[notes.length - 1].beats;
-    // The chord is struck where it changes and on each bar line, as a strummed accompaniment would be.
-    const strikeAt = [...new Set([start, ...path.chords.map(c => c.start), ...path.bars])].filter(t => t >= start && t < end).sort((a, b) => a - b);
-    const chords = backing ? strikeAt.flatMap(t => {
-      const under = path.notes.reduce((last, n, k) => n.start <= t ? k : last, 0);
-      const struck = soundingChord(path, under, t);
-      return struck !== null ? strum(gripAt(struck, under), (t - start) * beat, t) : [];
-    }) : [];
-    // One pick for each run of linked notes; the notes after it light the board as the string rings on into them.
-    const picks = new Map(articulate(notes).map(p => [p.note, p]));
-    const cues = notes.map((n, k) => { const pick = picks.get(k); return { id: n.id, midi: pick?.midi ?? n.midi, at: (n.start - start) * beat, silent: !pick, moves: pick && inSeconds(pick.moves, beat) }; });
-    playback.schedule(cues, (end - notes[notes.length - 1].start) * beat,
-      () => { if (again && looping.current) play(from, to, follow, true); }, follow ? k => setCursor(from + k) : undefined, chords, struck => { setStruckAt(struck); setStrikes(n => n + 1); });
+    const { cues, strikes, tail } = performance(path, from, to, { speed, backing, neck, end: again ? loopEnd?.(from) : undefined });
+    playback.schedule(cues, tail, {
+      onDone: () => { if (again && looping.current) play(from, to, follow, true); },
+      onCue: follow ? k => setCursor(from + k) : undefined,
+      strikes,
+      onStrike: strike => { setStruckAt(strike.beat); if (strike.strum.length) setStrikes(n => n + 1); },
+    });
   }
 
   /** Moves to a note and sounds it, with its chord strummed quietly under it so the ear gets the relation the labels spell out. */
@@ -130,14 +123,13 @@ export function usePathPlayer(path: SongPath | undefined, neck: Neck, { sound, s
     const next = Math.max(0, Math.min(path.notes.length - 1, index));
     setCursor(next);
     // A note reached by hammer, pull or slide is heard coming from the note before it, as it is played.
-    const note = path.notes[next], before = path.notes[next - 1];
-    const run = linked(note.tech) && before ? [before, note] : [note];
-    const beat = 60 / (path.tempo * speed);
-    if (sound) articulate(run).forEach(p => pluck(p.midi, (p.at - run[0].start) * beat, 1, inSeconds(p.moves, beat)));
+    const first = linked(path.notes[next].tech) && next > 0 ? next - 1 : next;
+    if (sound) performance(path, first, next, { speed, backing: false, neck }).cues.forEach(c => { if (!c.silent) pluck(c.midi, c.at, 1, c.moves, c.hold); });
     const under = path.notes[next].chord;
-    const strummed = sound && backing && under !== null ? strum(gripAt(under, next), 0) : [];
-    strummed.forEach(b => pluck(b.midi, b.at, .22));
-    if (strummed.length) setStrikes(n => n + 1);
+    const grip = backing && under !== null ? gripAt(under, next) : undefined;
+    if (!grip) return;
+    if (sound) strum(grip, 0).forEach(b => pluck(b.midi, b.at, .22));
+    setStrikes(n => n + 1);
   }
 
   return {
