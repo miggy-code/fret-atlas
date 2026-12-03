@@ -1,11 +1,14 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { loadChordBook } from '../src/core/chord-shapes';
 import { chordPlace, fifthsCircle } from '../src/core/fifths';
 import { pathForSong } from '../src/core/song';
 import { songById } from '../src/core/songs';
 import { defaultState } from '../src/core/state';
 
 const { frets, lowest, fourths } = defaultState();
+// The route built here to check the page needs the chord book, as the page does.
+await loadChordBook();
 const rising = pathForSong(songById('house-of-the-rising-sun')!, { frets, lowest, fourths });
 // The cell each note's chord lights, named as the circle names it.
 const cells = fifthsCircle(rising, [], 'sharps').cells;

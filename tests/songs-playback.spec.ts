@@ -79,3 +79,15 @@ test('with the chords not strummed, the board still moves to a chord that change
   await expect.poll(() => readout.textContent(), { intervals: [50], timeout: 5000 }).toMatch(/Note 18 of 37[\s\S]*Over A7/);
   await bar.getByRole('button', { name: 'Stop' }).click();
 });
+
+test('Explore leaves the chord book unloaded until a melody tab needs it', async ({ page }) => {
+  const books: string[] = [];
+  page.on('request', request => { if (request.url().includes('chords-db')) books.push(request.url()); });
+  await page.goto('/');
+  await page.getByRole('combobox', { name: 'Scale' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  expect(books).toEqual([]);
+  await page.getByRole('tab', { name: 'Songs' }).click();
+  await expect(player(page).locator('.song-now')).toContainText('Note 1 of 37');
+  expect(books.length).toBeGreaterThan(0);
+});

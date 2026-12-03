@@ -28,6 +28,7 @@ import type { Tab } from './ModeTabs';
 import { Topbar } from './Topbar';
 import { pluck } from './audio';
 import { useBoardOrientation } from './useBoardOrientation';
+import { useChordBook } from './useChordBook';
 import { useChord } from './useChord';
 import { usePlayback } from './usePlayback';
 import { useAccountChanges, useDevicePreferences, useSavedView } from './usePreferences';
@@ -53,7 +54,9 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const practicing = mode === 'drill';
   // A song takes over the board (its key, scale and form) while the Songs tab is open; the saved view is untouched.
   const singing = mode === 'songs';
-  const songs = useSongs(state, sound, singing);
+  // The melody tabs' chord book and routes are fetched and built when one of them is first opened.
+  const bookReady = useChordBook(mode === 'songs' || mode === 'phrases');
+  const songs = useSongs(state, sound, singing, bookReady);
   // Drills and songs both set the board themselves, so the study controls step aside for them.
   const locked = practicing || singing;
   // Practice picks its own degrees (intervals from the root), apart from Explore's isolation, so practicing never changes the map.
@@ -86,7 +89,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const { choices, study, ghosts } = useMemo(() => deriveStudy(viewState), [viewState]);
   const shapes = useMemo(() => visibleShapes(viewState, study), [viewState, study]);
   // A phrase plays in the atlas's own key and form, on the Phrases tab only; it draws on the board as a song does.
-  const phrases = usePhrases(viewState, study, sound, tab === 'phrases');
+  const phrases = usePhrases(viewState, study, sound, tab === 'phrases', bookReady);
   const phrasing = tab === 'phrases' && !!phrases.board;
   const melody = singing ? songs.board : phrasing ? phrases.board : undefined;
   const progress = useProgress(account && { initial: account.progress, onChange: account.onProgress, onClear: account.onClear });

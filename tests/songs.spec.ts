@@ -1,8 +1,12 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { loadChordBook } from '../src/core/chord-shapes';
 import { pathForSong } from '../src/core/song';
 import { phrasesOf } from '../src/core/song-insight';
 import { SONGS } from '../src/core/songs';
+
+// The routes built here to check the page need the chord book, as the page does.
+test.beforeAll(loadChordBook);
 
 const savedView = (page: Page) => page.evaluate(() => localStorage.getItem('fret-atlas-v4'));
 const player = (page: Page) => page.getByRole('region', { name: 'Song player' });
@@ -12,6 +16,8 @@ async function openSongs(page: Page) {
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Scale' }).waitFor();
   await page.getByRole('tab', { name: 'Songs' }).click();
+  // The chord book is fetched as the tab first opens; the player is laid out once the song is routed.
+  await player(page).locator('.song-now').waitFor();
 }
 
 test('a song takes over the board, shows its route through the forms, and steps note by note', async ({ page }) => {

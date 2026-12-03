@@ -30,7 +30,7 @@ const MISS_SHOWN = 650;
  * The Songs tab's state: which melody, how it is fingered, where in it the player is, and a recall round if one is
  * running. The song takes over the board (its key, its scale, the form under the current note) without touching the saved view.
  */
-export function useSongs(state: State, sound: boolean, active: boolean) {
+export function useSongs(state: State, sound: boolean, active: boolean, ready: boolean) {
   const [songId, setSongId] = useState(SONGS[0].id);
   const [homeForm, setHomeForm] = useState<number | null>(null);
   const [register, setRegister] = useState<Register>('low');
@@ -49,10 +49,12 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
   const tuning = tuningOf(state);
   // Guitar music sounds an octave below the page; High plays it as written. A route can fail to fit a short or retuned neck.
   const paths = useMemo(() => {
+    // Nothing is routed until the chord book is here: the routes follow where the chords are strummed.
+    if (!ready) return { low: undefined, high: undefined };
     const neck = { frets: state.frets, lowest: state.lowest, fourths: state.fourths };
     const route = (octave: number) => { try { return pathForSong(song, neck, { octave, homeForm: homeForm ?? undefined }); } catch { return undefined; } };
     return { low: route(song.octave ?? -12), high: route((song.octave ?? -12) + 12) };
-  }, [song, homeForm, state.frets, state.lowest, state.fourths]);
+  }, [ready, song, homeForm, state.frets, state.lowest, state.fourths]);
   const path: SongPath | undefined = paths[register] ?? paths.low;
   const phrases = useMemo(() => path ? phrasesOf(path) : [], [path]);
   const neck = useMemo(() => ({ frets: state.frets, lowest: state.lowest, fourths: state.fourths }), [state.frets, state.lowest, state.fourths]);
@@ -151,7 +153,7 @@ export function useSongs(state: State, sound: boolean, active: boolean) {
 
   return {
     song, path, phrases, insight, cursor: focus, note, segment, phrase, chord, view, board, register, highFits: !!paths.high, homeForm, speed, labels: shown, backing, loop,
-    running: player.running, recall, feedback, clean, refocus,
+    loading: !ready, running: player.running, recall, feedback, clean, refocus,
     chooseSong: (id: string) => restart(() => setSongId(id)),
     chooseHome: (form: number | null) => restart(() => setHomeForm(form)),
     chooseRegister: (value: Register) => restart(() => setRegister(value)),
@@ -205,7 +207,8 @@ export function SongBar({ songs, state }: { songs: Songs; state: State }) {
     <label className="song-pick"><span className="sr-only">Song</span>
       <select value={song.id} onChange={e => songs.chooseSong(e.target.value)}>{SONGS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
     </label>
-    {!path ? <p className="song-empty" role="status">This song does not fit the current neck and tuning. Try a longer neck in Settings.</p> : <>
+    {songs.loading ? <p className="song-empty" role="status">Loading the chord book…</p>
+      : !path ? <p className="song-empty" role="status">This song does not fit the current neck and tuning. Try a longer neck in Settings.</p> : <>
       <div className="song-transport">
         <button type="button" className="start-button" aria-pressed={songs.running} onClick={songs.listen}><Icon name={songs.running ? 'stop' : 'play'} />{songs.running ? 'Stop' : songs.loop ? 'Loop phrase' : 'Listen'}</button>
         <button type="button" className="icon-button" aria-label="Previous note" disabled={cursor === 0} onClick={() => songs.go(cursor - 1)}><Icon name="previous" /></button>

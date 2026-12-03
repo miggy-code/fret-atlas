@@ -34,7 +34,7 @@ function played(note: SongNote, spelling: State['spelling']) {
  * The Phrases tab: a run or a short line played in the key and form the atlas shows, over chords strummed in that
  * form. It draws on the board like a song does, but never takes the board over or changes the saved view.
  */
-export function usePhrases(state: State, study: Study | undefined, sound: boolean, active: boolean) {
+export function usePhrases(state: State, study: Study | undefined, sound: boolean, active: boolean, ready: boolean) {
   const [id, setId] = useState('');
   const [speed, setSpeed] = useState<number>(1);
   const [backing, setBacking] = useState(true);
@@ -54,11 +54,11 @@ export function usePhrases(state: State, study: Study | undefined, sound: boolea
   const otherForms = item?.phrase?.forms && study && !item.phrase.forms.includes(study.form) ? item.phrase.forms : undefined;
   const neck = useMemo(() => ({ frets: state.frets, lowest: state.lowest, fourths: state.fourths }), [state.frets, state.lowest, state.fourths]);
   const path: SongPath | undefined = useMemo(() => {
-    if (!item || reason || !study || !family || otherForms) return undefined;
+    if (!ready || !item || reason || !study || !family || otherForms) return undefined;
     const key = { root: state.root, scaleId: state.scaleId, spelling: state.spelling };
     return item.phrase ? placePhrase(item.phrase, key, study, neck) : runPath(item.run, key, family, study, neck);
     // The study is rebuilt with the view; its id says when it is another form.
-  }, [item, reason, otherForms, study?.id, family, state.root, state.scaleId, state.spelling, neck]);
+  }, [ready, item, reason, otherForms, study?.id, family, state.root, state.scaleId, state.spelling, neck]);
   const player = usePathPlayer(path, neck, { sound, speed, backing, loop, loopEnd: () => path?.length });
   useEffect(() => { if (!active) player.stop(); }, [active]);
   const at = path ? Math.min(player.cursor, path.notes.length - 1) : 0;

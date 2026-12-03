@@ -2,7 +2,7 @@
 // for each chord, first choice first, about four a chord. The five CAGED shapes are entered here by hand for the chords
 // players learn by shape (major, minor, 7), so a grip can be named by the shape it is. Neither covers every chord in every
 // form, but every form holds every chord: `formGrips` reads the grip off the form itself, for the forms the others miss.
-import book from '@tombatossals/chords-db/lib/guitar.json' with { type: 'json' };
+import type guitar from '@tombatossals/chords-db/lib/guitar.json';
 import { parseChord } from './harmony';
 import type { Chord, ChordTone } from './harmony';
 import { genericDegree, mod, tuningFor } from './music';
@@ -104,9 +104,20 @@ function playable(grip: Grip, fewest = 3) {
   return !barre || grip.notes.every(n => n.string > barre.from || n.string < barre.to || n.fret >= barre.fret);
 }
 
-type BookPosition = (typeof book.chords)[string][number]['positions'][number];
+// The chord book is most of what the melody tabs weigh, so it is fetched when one is first opened, not with the app.
+let book: typeof guitar | undefined;
+export async function loadChordBook() {
+  book ??= (await import('./chord-book')).default;
+}
+export const chordBookLoaded = () => !!book;
+
+type BookPosition = (typeof guitar.chords)[string][number]['positions'][number];
 const bookFrets = (p: BookPosition): Frets => p.frets.map(f => f < 0 ? null : f === 0 ? 0 : f + p.baseFret - 1);
-const bookEntry = (root: number, suffix: string) => book.chords[BOOK_KEYS[root]]?.find(c => c.suffix === suffix)?.positions ?? [];
+function bookEntry(root: number, suffix: string) {
+  // Without the book a chord would quietly get other grips than the ones shown once it loads.
+  if (!book) throw new Error('The chord book is not loaded: await loadChordBook() first.');
+  return book.chords[BOOK_KEYS[root]]?.find(c => c.suffix === suffix)?.positions ?? [];
+}
 
 // The chord book is for standard tuning. A slash chord takes the book's grips with that bass first, then the chord's own.
 function bookGrips(chord: Chord, neck: Neck): Grip[] {
