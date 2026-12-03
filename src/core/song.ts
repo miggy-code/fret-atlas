@@ -7,6 +7,7 @@ import type { AbcTune, Mode } from './abc';
 import { parseChord } from './harmony';
 import type { Chord, ChordTone } from './harmony';
 import { mod, noteId, scaleById, STRINGS, tuningFor } from './music';
+import type { ScaleId } from './music';
 import { defaultState } from './state';
 import type { State } from './state';
 import { inStudy, studyChoices } from './study';
@@ -26,7 +27,7 @@ export type SongNote = { index: number; midi: number; start: number; beats: numb
 export type Segment = { index: number; study: Study; from: number; to: number; start: number; beats: number; change?: Transition };
 /** A chord from the song's page and how long it lasts; one written again bar after bar is a single span. */
 export type SongChord = { index: number; chord: Chord; start: number; beats: number };
-export type SongPath = { root: number; scaleId: string; tempo: number; meter: [number, number]; length: number; bars: number[]; notes: SongNote[]; segments: Segment[]; chords: SongChord[] };
+export type SongPath = { root: number; scaleId: ScaleId; tempo: number; meter: [number, number]; length: number; bars: number[]; notes: SongNote[]; segments: Segment[]; chords: SongChord[] };
 export type Neck = Pick<State, 'frets' | 'lowest' | 'fourths'>;
 /** The pitch a note is heard at: a bent note at the top of its bend. */
 export const heardMidi = (note: Pick<SongNote, 'midi' | 'tech'>) => note.midi + (note.tech?.kind === 'bend' ? note.tech.semitones : 0);
@@ -44,7 +45,7 @@ export const songView = (state: State, path: Pick<SongPath, 'root' | 'scaleId'>,
 });
 
 // Each ABC mode is a scale in the catalog under its own name, except Ionian and Aeolian.
-const SCALE_FOR_MODE: Record<Mode, string> = { major: 'major', dorian: 'dorian', phrygian: 'phrygian', lydian: 'lydian', mixolydian: 'mixolydian', minor: 'minor', locrian: 'locrian' };
+const SCALE_FOR_MODE: Record<Mode, ScaleId> = { major: 'major', dorian: 'dorian', phrygian: 'phrygian', lydian: 'lydian', mixolydian: 'mixolydian', minor: 'minor', locrian: 'locrian' };
 
 const CHANGE = 10;       // Changing form costs more than any stretch, so the path changes form as rarely as it can.
 const STRETCH = [0, 2];   // Reaching one fret past the form's row; any further is a move to another form.
@@ -60,7 +61,7 @@ function reach(study: Study, string: number, fret: number) {
 export type PathOptions = {
   /** Semitones from written to sounding pitch. Guitar music sounds an octave below the page, hence -12. */
   octave?: number;
-  scaleId?: string;
+  scaleId?: ScaleId;
   /** The key, as ABC writes one (`G`, `Ador`), for a page whose own key field names the wrong tonic. */
   key?: string;
   /** Play in this form wherever it reaches the melody, leaving it only where it must and coming back when it can. */
@@ -195,6 +196,6 @@ export const gripUnder = (path: SongPath, chord: number, index: number, neck: Ne
   gripInForm(path.chords[chord].chord, path.segments[path.notes[index].segment].study, neck);
 
 /** `key` overrides the ABC's key field where the page names the wrong tonic; the ABC itself stays as published. */
-export type Song = { id: string; title: string; abc: string; source: string; provenance: string; octave?: number; scaleId?: string; key?: string };
+export type Song = { id: string; title: string; abc: string; source: string; provenance: string; octave?: number; scaleId?: ScaleId; key?: string };
 export const pathForSong = (song: Song, neck: Neck, options: PathOptions = {}) =>
   songPath(parseAbc(song.abc), neck, { octave: song.octave, scaleId: song.scaleId, key: song.key, ...options });

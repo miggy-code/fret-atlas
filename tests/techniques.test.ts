@@ -7,7 +7,7 @@ import { defaultState } from '../src/core/state';
 import { studyChoices } from '../src/core/study';
 
 const neck = { frets: 22, lowest: 0, fourths: false };
-const A_MINOR = { root: 9, scaleId: 'minor-pentatonic' };
+const A_MINOR = { root: 9, scaleId: 'minor-pentatonic' } as const;
 // A minor pentatonic, form 1 at the 5th fret.
 const FORM_1 = studyChoices({ ...defaultState(), frets: 22, root: 9, scaleId: 'minor-pentatonic', studyMode: 'position' }).find(s => s.form === 1 && s.anchor === 5)!;
 const phrase = (melody: string): Phrase => ({ id: 't', title: 'T', why: '', family: 'minor', tempo: 80, meter: [4, 4], chords: 'i:4', melody });

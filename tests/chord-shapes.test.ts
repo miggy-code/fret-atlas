@@ -171,7 +171,7 @@ test('a grip made from the form sounds the chord with its root lowest, and a han
 
 test('a power chord is held in every pentatonic form: root and fifth, on two strings when three do not fit', () => {
   let pairs = 0;
-  for (const [key] of ROOTS.entries()) for (const scaleId of ['minor-pentatonic', 'major-pentatonic']) {
+  for (const [key] of ROOTS.entries()) for (const scaleId of ['minor-pentatonic', 'major-pentatonic'] as const) {
     const studies = studyChoices({ ...defaultState(), frets: 22, root: key, scaleId, studyMode: 'position' }).filter(s => s.anchor > 0 && s.anchor <= 12);
     for (const study of studies) for (const step of [0, 5, 7, 8, 10]) {
       const target = chord(ROOTS[(key + step) % 12] + '5');

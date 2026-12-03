@@ -5,7 +5,7 @@
 import { parseChord } from './harmony';
 import type { Chord } from './harmony';
 import { mod, noteId, pitchName, selectedPitches, STRINGS, tuningFor } from './music';
-import type { Family, Spelling } from './music';
+import type { Family, ScaleId, Spelling } from './music';
 import type { Neck, SongChord, SongNote, SongPath, Tech } from './song';
 export { heardMidi } from './song';
 import type { Study } from './study';
@@ -23,7 +23,7 @@ import type { Study } from './study';
  */
 export type Phrase = { id: string; title: string; why: string; family: Family; tempo: number; meter: [number, number]; chords: string; melody: string; forms?: number[] };
 export type RunKind = 'scale' | 'threes' | 'fours' | 'thirds' | 'pedal' | 'triplets' | 'legato';
-export type Key = { root: number; scaleId: string; spelling?: Spelling };
+export type Key = { root: number; scaleId: ScaleId; spelling?: Spelling };
 
 const DEGREES: Record<string, number> = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
 const ACCIDENTAL: Record<string, number> = { '♭': -1, b: -1, '♯': 1, '#': 1, '': 0 };

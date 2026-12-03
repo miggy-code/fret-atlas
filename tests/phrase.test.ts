@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { chordsOf, placePhrase, runPath } from '../src/core/phrase';
 import type { Phrase } from '../src/core/phrase';
 import { mod, noteId } from '../src/core/music';
+import type { ScaleId } from '../src/core/music';
 import { defaultState } from '../src/core/state';
 import { inStudy, studyChoices } from '../src/core/study';
 
 const neck = { frets: 22, lowest: 0, fourths: false };
-const formOf = (root: number, scaleId: string, form: number, anchor: number) =>
+const formOf = (root: number, scaleId: ScaleId, form: number, anchor: number) =>
   studyChoices({ ...defaultState(), frets: 22, root, scaleId, studyMode: 'position' }).find(s => s.form === form && s.anchor === anchor)!;
-const A_MINOR = { root: 9, scaleId: 'minor-pentatonic' };
+const A_MINOR = { root: 9, scaleId: 'minor-pentatonic' } as const;
 const phrase = (melody: string, chords = 'i:4'): Phrase => ({ id: 't', title: 'T', why: '', family: 'minor', tempo: 80, meter: [4, 4], chords, melody });
 
 test('Roman numerals name the chords of the key they are read in', () => {

@@ -30,7 +30,7 @@ function assertPlayable(path: SongPath, octave = -12, written?: number[]) {
   });
 }
 
-const pentatonic = { octave: 0, scaleId: 'minor-pentatonic' };
+const pentatonic = { octave: 0, scaleId: 'minor-pentatonic' } as const;
 
 test('a phrase that fits one form is played inside one form, in one segment', () => {
   const path = songPath(abc('A, C D E G A c'), neck, pentatonic);
