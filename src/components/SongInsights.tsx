@@ -56,8 +56,9 @@ function FifthsPanel({ path, spelling, now }: { path: SongPath; spelling: Spelli
   const altered = circle.cells.some(c => c.chords.length && !c.exact);
   const label = `${key} is ringed. ${symbols.length ? `Chords in the song: ${listed(symbols)}.` : 'This page gives no chords.'}${now ? ` Sounding: ${now.symbol}.` : ''}`;
   const centre = now ? { main: now.symbol, sub: romanNumeral(now, path.root) } : { main: `${circle.tonic}${circle.key.ring === 'minor' ? 'm' : ''}`, sub: 'home key' };
-  return <details className="fifths" open={shown} onToggle={event => show(event.currentTarget.open)}>
-    <summary>Circle of fifths<span>{key}{symbols.length ? ` · ${symbols.length} ${symbols.length === 1 ? 'chord' : 'chords'}` : ''}</span></summary>
+  // The click saves the choice itself: the native toggle event fires a task later, after a quick reload could have come.
+  return <details className="fifths" open={shown}>
+    <summary onClick={event => { event.preventDefault(); show(!shown); }}>Circle of fifths<span>{key}{symbols.length ? ` · ${symbols.length} ${symbols.length === 1 ? 'chord' : 'chords'}` : ''}</span></summary>
     <figure aria-label={`Circle of fifths, ${key}`}>
       <CircleOfFifths circle={circle} now={now && chordPlace(now)} label={label} centreText={centre} />
       <figcaption>
