@@ -198,6 +198,24 @@ export function Fretboard({ state, shapes, study, ghosts, fitNeck: fitRequested 
         {/* The grip's barre: one finger laid across the strings it holds, behind the notes. */}
         {song?.chord?.grip?.barre && (() => { const { fret, from, to } = song.chord.grip.barre; const a = geo.at(fret, from), b = geo.at(fret, to);
           return <line className="song-barre" aria-hidden="true" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />; })()}
+        {/* How the next few notes are played, as tab marks them: an arc for a hammer-on or pull-off, a slash for a slide, an arrow for a bend. */}
+        {song?.marks?.map((mark, k) => {
+          const [string, fret] = parseNoteId(mark.to), [fromString, fromFret] = parseNoteId(mark.from);
+          if (mark.kind === 'bend') {
+            const base = geo.at(fret, string, -14), tip = geo.at(fret + .3, string, -40), bend = geo.at(fret + .3, string, -18), label = geo.at(fret + .62, string, -34);
+            // The arrowhead points along the curve's last stretch, from its bend to its tip.
+            const dx = tip.x - bend.x, dy = tip.y - bend.y, size = Math.hypot(dx, dy) || 1, ux = dx / size, uy = dy / size;
+            const head = `M${tip.x - 7 * ux - 4.5 * uy},${tip.y - 7 * uy + 4.5 * ux} L${tip.x},${tip.y} L${tip.x - 7 * ux + 4.5 * uy},${tip.y - 7 * uy - 4.5 * ux}`;
+            return <g key={k} className="song-bend" aria-hidden="true"><path d={`M${base.x},${base.y} Q${bend.x},${bend.y} ${tip.x},${tip.y}`} /><path d={head} /><text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central">{mark.label}</text></g>;
+          }
+          if (mark.kind === 'slide' || mark.kind === 'slide-in') {
+            // Slanted across the string, as tab writes a slide: from below the string to above it going up, the other way going down.
+            const up = fromFret < fret, a = geo.at(fromFret, fromString, up ? 14 : -14), b = geo.at(fret, string, up ? -14 : 14);
+            return <line key={k} className="song-move" data-kind={mark.kind} aria-hidden="true" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+          }
+          const a = geo.at(fromFret, fromString, -12), b = geo.at(fret, string, -12), top = geo.at((fret + fromFret) / 2, string, -44), label = geo.at((fret + fromFret) / 2, string, -30);
+          return <g key={k} className="song-move" data-kind={mark.kind} aria-hidden="true"><path d={`M${a.x},${a.y} Q${top.x},${top.y} ${b.x},${b.y}`} /><text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central">{mark.label}</text></g>;
+        })}
         {/* A song's next few notes, joined in order: the line crosses into the next form where the melody moves. */}
         {song && song.ahead.length > 1 && <polyline className="song-ahead" aria-hidden="true" vectorEffect="non-scaling-stroke"
           points={song.ahead.map(id => { const [string, fret] = parseNoteId(id); const p = geo.at(fret, string); return `${p.x},${p.y}`; }).join(' ')} />}

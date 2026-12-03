@@ -9,6 +9,9 @@
 .is-singing .note-node.is-song-next .mark-ring { stroke: var(--melody); stroke-width: 2; stroke-dasharray: 4 3; opacity: 1; }
 .is-singing .shape-outline, .is-singing .shared-rail { opacity: .3; }
 .song-ahead { fill: none; stroke: var(--melody); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 6; opacity: .75; pointer-events: none; }
+.song-move, .song-bend { pointer-events: none; }
+.song-move path, .song-bend path, line.song-move { fill: none; stroke: var(--melody); stroke-width: 2.5; stroke-linecap: round; }
+.song-move text, .song-bend text { fill: var(--melody); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--neck); stroke-width: 4px; stroke-linejoin: round; }
 .song-step { pointer-events: none; }
 .song-step circle { fill: var(--melody); stroke: var(--neck); stroke-width: 1.5; }
 .song-step text { fill: var(--on-melody); font-size: 10px; font-weight: 700; }

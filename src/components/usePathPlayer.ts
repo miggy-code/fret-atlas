@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react';
+import { articulate } from '../core/articulation';
+import type { Move } from '../core/articulation';
 import { strum as strumGrip } from '../core/chord-shapes';
+import { linked } from '../core/phrase';
 import type { Grip } from '../core/chord-shapes';
 import type { ChordTone } from '../core/harmony';
 import { chordInForm, gripUnder, soundingChord } from '../core/song';
-import type { Neck, SongPath } from '../core/song';
+import type { Neck, SongNote, SongPath, Tech } from '../core/song';
+import { noteId } from '../core/music';
 import { pluck } from './audio';
 import { usePlayback } from './usePlayback';
 import type { Backing } from './usePlayback';
@@ -20,9 +24,34 @@ export type SongBoard = {
   /** `relabel` names every note on the board from this chord's root instead of from the key. */
   /** `grip` is the one strummed and drawn; `strikes` counts its strums, so the board can flash each one. */
   chord?: { root: number; tones: Record<string, ChordTone>; relabel: boolean; symbol: string; grip?: Grip; strikes: number };
+  /** How the current and next few notes are played: a hammer, pull or slide from one note to the next, a bend on one. */
+  marks?: BoardMark[];
 };
+/** A technique drawn on the board, `from` one position `to` another (the same one for a bend). */
+export type BoardMark = { kind: Tech['kind']; from: string; to: string; label: string };
+
+// One mark for each place on the board: a hammer and the pull-off back share one arc, labelled in the order played
+// ("h p"); a note bent twice shows the next bend.
+function oneEach(marks: BoardMark[]) {
+  const place = (m: BoardMark) => [m.from, m.to].sort().join(' ');
+  return marks.reduce<BoardMark[]>((kept, mark) => {
+    const same = kept.find(k => place(k) === place(mark) && (k.kind === 'bend') === (mark.kind === 'bend'));
+    if (!same) return [...kept, mark];
+    if (same.kind !== 'bend' && mark.label && !same.label.split(' ').includes(mark.label)) same.label = `${same.label} ${mark.label}`.trim();
+    return kept;
+  }, []);
+}
+
+function markOf(note: SongNote, before?: SongNote): BoardMark[] {
+  const tech = note.tech;
+  if (!tech) return [];
+  if (tech.kind === 'bend') return [{ kind: 'bend', from: note.id, to: note.id, label: (tech.semitones === 2 ? 'full' : '½') + (tech.release ? ' ↓' : '') }];
+  if (tech.kind === 'slide-in') return [{ kind: 'slide-in', from: noteId(note.string, note.fret + tech.from), to: note.id, label: '' }];
+  return before ? [{ kind: tech.kind, from: before.id, to: note.id, label: tech.kind === 'hammer' ? 'h' : tech.kind === 'pull' ? 'p' : '' }] : [];
+}
 
 const AHEAD = 4;
+const inSeconds = (moves: Move[], beat: number) => moves.map(m => ({ at: m.at * beat, midi: m.midi, glide: m.glide * beat }));
 // The backing strums exactly the grip drawn on the board, its low string leading. A chord with no grip is not strummed:
 // nothing is heard that the board does not show.
 const strum = (grip: Grip | undefined, at: number, beat?: number): Backing[] => grip ? strumGrip(grip, at).map((b, i) => ({ ...b, strike: i === 0 ? beat : undefined })) : [];
@@ -44,6 +73,7 @@ export function pathBoard(path: SongPath, at: number, struckAt: number | null, s
     steps: path.notes.slice(at + 1, at + AHEAD + 1).reduceRight<Record<string, number>>((steps, n, k) => ({ ...steps, [n.id]: k + 1 }), {}),
     stretch: [...new Set(ids.filter(n => n.stretch).map(n => n.id))],
     miss: null, recalling: false,
+    marks: oneEach(path.notes.slice(at, at + AHEAD + 1).flatMap(n => markOf(n, path.notes[n.index - 1]))),
     chord: chord && {
       root: chord.chord.root, relabel, symbol: chord.chord.symbol, strikes,
       tones: Object.fromEntries(chordInForm(chord.chord, segment.study, neck, path).map(p => [p.id, p.tone])),
@@ -85,7 +115,10 @@ export function usePathPlayer(path: SongPath | undefined, neck: Neck, { sound, s
       const struck = soundingChord(path, under, t);
       return struck !== null ? strum(gripAt(struck, under), (t - start) * beat, t) : [];
     }) : [];
-    playback.schedule(notes.map(n => ({ id: n.id, midi: n.midi, at: (n.start - start) * beat })), (end - notes[notes.length - 1].start) * beat,
+    // One pick for each run of linked notes; the notes after it light the board as the string rings on into them.
+    const picks = new Map(articulate(notes).map(p => [p.note, p]));
+    const cues = notes.map((n, k) => { const pick = picks.get(k); return { id: n.id, midi: pick?.midi ?? n.midi, at: (n.start - start) * beat, silent: !pick, moves: pick && inSeconds(pick.moves, beat) }; });
+    playback.schedule(cues, (end - notes[notes.length - 1].start) * beat,
       () => { if (again && looping.current) play(from, to, follow, true); }, follow ? k => setCursor(from + k) : undefined, chords, struck => { setStruckAt(struck); setStrikes(n => n + 1); });
   }
 
@@ -96,7 +129,11 @@ export function usePathPlayer(path: SongPath | undefined, neck: Neck, { sound, s
     setStruckAt(null);
     const next = Math.max(0, Math.min(path.notes.length - 1, index));
     setCursor(next);
-    if (sound) pluck(path.notes[next].midi, 0, 1);
+    // A note reached by hammer, pull or slide is heard coming from the note before it, as it is played.
+    const note = path.notes[next], before = path.notes[next - 1];
+    const run = linked(note.tech) && before ? [before, note] : [note];
+    const beat = 60 / (path.tempo * speed);
+    if (sound) articulate(run).forEach(p => pluck(p.midi, (p.at - run[0].start) * beat, 1, inSeconds(p.moves, beat)));
     const under = path.notes[next].chord;
     const strummed = sound && backing && under !== null ? strum(gripAt(under, next), 0) : [];
     strummed.forEach(b => pluck(b.midi, b.at, .22));
