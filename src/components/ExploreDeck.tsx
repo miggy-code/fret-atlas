@@ -5,6 +5,7 @@ import { noteColorsOf, noteViewOf, sectionModified } from '../core/state';
 import type { Action, NoteColors, NoteView, State } from '../core/state';
 import { toneAppearance } from '../core/presentation';
 import { Charm } from './Charm';
+import { ChordPicker } from './ChordPicker';
 import { ControlModule, RestoreButton, Segments, Toggle } from './controls';
 import type { ChordChange } from './useChord';
 
@@ -142,12 +143,7 @@ function ChordRow({ state, scale, kind, root, shown, onChange, onToggle, onHear 
   return <div className="chord-row">
     <span className="explore-label">Chord</span>
     <span className="chord-sentence">
-      <select aria-label="Chord root" value={root} onChange={e => onChange({ root: Number(e.target.value) })}>
-        {SHARPS.map((_, i) => <option value={i} key={i}>{pitchName(i, state.spelling)}</option>)}
-      </select>
-      <select aria-label="Chord quality" value={kind} onChange={e => onChange({ kind: e.target.value as TriadQuality })}>
-        <option value="minor">minor</option><option value="major">major</option>
-      </select>
+      <ChordPicker root={root} kind={kind} spelling={state.spelling} onChange={onChange} />
       <span>in {pitchName(state.root, state.spelling)} {scale.name}</span>
     </span>
     <span className="explore-actions">

@@ -1,11 +1,12 @@
 import type { Dispatch } from 'react';
-import { degreeLabel, mod, pitchName, selectedPitches, SHARPS, spellTone, triadOf } from '../core/music';
+import { degreeLabel, mod, pitchName, selectedPitches, spellTone, triadOf } from '../core/music';
 import type { Scale, TriadQuality } from '../core/music';
 import { practicedForms } from '../core/progress';
 import type { Family, Progress } from '../core/progress';
 import type { Action, State } from '../core/state';
 import type { DrillRequest } from '../core/drill';
 import type { Study } from '../core/study';
+import { ChordPicker } from './ChordPicker';
 import { Icon } from './controls';
 import { ProgressPanel } from './Progress';
 
@@ -50,8 +51,7 @@ export function PracticeDeck({ state, dispatch, scale, study, family, progress, 
         <h3>Find chord tones</h3>
         <p>The root, third and fifth of any chord, in or out of the scale.</p>
         <div className="chord-sentence">
-          <select aria-label="Chord root" value={chord.root} onChange={e => onChord({ root: Number(e.target.value) })}>{SHARPS.map((_, i) => <option value={i} key={i}>{pitchName(i, state.spelling)}</option>)}</select>
-          <select aria-label="Chord quality" value={chord.kind} onChange={e => onChord({ kind: e.target.value as Chord['kind'] })}><option value="minor">minor</option><option value="major">major</option></select>
+          <ChordPicker root={chord.root} kind={chord.kind} spelling={state.spelling} onChange={onChord} />
         </div>
         <button id="find-chord" className="start-button" onClick={() => onFind({ pitches: triadOf(chord.root, chord.kind), label: `${pitchName(chord.root, state.spelling)} ${chord.kind} chord` }, 'find-chord')}><Icon name="target" />Find chord tones</button>
       </article>
