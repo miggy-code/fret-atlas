@@ -192,8 +192,8 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
       case 'phrases': return <PhraseDeck phrases={phrases} state={viewState} scale={scale} onShowForm={showForm} />;
     }
   }
-  // A song is played from a bar above the board; a takeover's prompt replaces it.
-  const songBar = singing && !takeover && <SongBar songs={songs} state={state} />;
+  // Above the board: a takeover's prompt, else a song's player, else (on a phone, where it sticks to the board) the form bar.
+  const above = takeover ? deck : singing ? <SongBar songs={songs} state={state} /> : vertical && <FormBar {...studyProps} />;
   const tabs = <ModeTabs tab={tab} onChoose={studio.chooseTab} />;
 
   return <>
@@ -210,30 +210,22 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
           </div>
           {!vertical && tabs}
         </div>
-        {vertical
-          // A phone reads top to bottom: pick key, scale and view, then the form attached to the board, then the board,
-          // then everything secondary. The form bar (or the drill prompt) sticks while a long neck scrolls under it.
-          ? <>
-            {!locked && <section className="study-controls" aria-label="Study controls"><StudyPicker {...studyProps} /></section>}
-            {patternNotice}
-            <div className="board-stage">
-              {takeover ? deck : singing ? songBar : <FormBar {...studyProps} />}
-              {board}
-            </div>
-            {!locked && <StudyOptionsBar {...studyProps} />}
-            {tabs}
-            {!takeover && deck}
-          </>
-          : <>
-            {!locked && <StudyControls {...studyProps} />}
-            {patternNotice}
-            {takeover && deck}
-            {songBar}
-            {!singing && (state.studyMode === 'diagonal' || state.studyMode === 'all')
-              && <button className={`fit-neck ${state.frets > 17 ? 'long-neck' : ''}`} type="button" aria-pressed={fitNeck} onClick={() => setFitNeck(value => !value)}>Fit neck to screen</button>}
-            {board}
-            {!takeover && deck}
-          </>}
+        {/* A wide screen keeps key, scale and the tabs in the heading and every study control above the board. A phone reads
+            top to bottom: key, scale and view, then the board with what is above it stuck to its top while a long neck
+            scrolls under it, then the options, the tabs and the deck. */}
+        {!locked && (vertical
+          ? <section className="study-controls" aria-label="Study controls"><StudyPicker {...studyProps} /></section>
+          : <StudyControls {...studyProps} />)}
+        {patternNotice}
+        <BoardStage sticky={vertical}>
+          {above}
+          {!vertical && !singing && (state.studyMode === 'diagonal' || state.studyMode === 'all')
+            && <button className={`fit-neck ${state.frets > 17 ? 'long-neck' : ''}`} type="button" aria-pressed={fitNeck} onClick={() => setFitNeck(value => !value)}>Fit neck to screen</button>}
+          {board}
+        </BoardStage>
+        {vertical && !locked && <StudyOptionsBar {...studyProps} />}
+        {vertical && tabs}
+        {!takeover && deck}
       </section>
       {!singing && <MarksPanel state={state} dispatch={dispatch} scale={scale} tuning={tuning} />}
       {manualLink && <label className="manual-link">View link<input readOnly value={manualLink} onFocus={e => e.target.select()} /></label>}
@@ -246,4 +238,9 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     <SettingsDialog dialog={settings} onClose={() => settingsButton.current?.focus()} state={state} dispatch={dispatch}
       darkMode={darkMode} onDarkMode={toggleDarkMode} sound={sound} onSound={toggleSound} />
   </>;
+}
+
+/** On a phone the board and what is above it share a box, so the bar above can stick while the neck scrolls under it. */
+function BoardStage({ sticky, children }: { sticky: boolean; children: ReactNode }) {
+  return sticky ? <div className="board-stage">{children}</div> : children;
 }
