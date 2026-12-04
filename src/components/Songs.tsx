@@ -9,7 +9,6 @@ import type { SongLabels, SongPath } from '../core/song';
 import { phrasesOf, songInsight } from '../core/song-insight';
 import type { Phrase } from '../core/song-insight';
 import { clearMiss, recallClean, recallHint, recallTap, startRecall } from '../core/song-recall';
-import type { Recall } from '../core/song-recall';
 import { SONGS } from '../core/songs';
 import type { State } from '../core/state';
 import { tuningOf } from '../core/study';
@@ -18,6 +17,7 @@ import { Icon, Segments, Toggle } from './controls';
 import { SongInsights } from './SongInsights';
 import { SongTimeline } from './SongTimeline';
 import { pathBoard, usePathPlayer } from './usePathPlayer';
+import type { RecallControl } from './useStudioMode';
 import type { SongBoard } from './usePathPlayer';
 
 export type { SongBoard } from './usePathPlayer';
@@ -26,11 +26,15 @@ type Register = 'low' | 'high';
 export const SPEEDS = [.5, .75, 1] as const;
 const MISS_SHOWN = 650;
 
+/** The button that starts a recall; a recall ended from its own End button hands focus back to it. */
+const RECALL_START = 'song-recall-start';
+
 /**
- * The Songs tab's state: which melody, how it is fingered, where in it the player is, and a recall round if one is
- * running. The song takes over the board (its key, its scale, the form under the current note) without touching the saved view.
+ * The Songs tab's state: which melody, how it is fingered, where in it the player is, and the rules of a recall round.
+ * The round itself is part of the studio's mode (`recalling`). The song takes over the board (its key, its scale, the
+ * form under the current note) without touching the saved view.
  */
-export function useSongs(state: State, sound: boolean, active: boolean, ready: boolean) {
+export function useSongs(state: State, sound: boolean, active: boolean, ready: boolean, recalling: RecallControl) {
   const [songId, setSongId] = useState(SONGS[0].id);
   const [homeForm, setHomeForm] = useState<number | null>(null);
   const [register, setRegister] = useState<Register>('low');
@@ -38,13 +42,11 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
   const [labels, setLabels] = useState<SongLabels>('degrees');
   const [backing, setBacking] = useState(true);
   const [loop, setLoop] = useState(false);
-  const [recall, setRecall] = useState<Recall | null>(null);
+  const { recall } = recalling;
   const [feedback, setFeedback] = useState('');
   // Phrases played back without a slip, for this route and this visit only.
   const [clean, setClean] = useState<number[]>([]);
   const missTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // The button that starts a recall unmounts while it runs; this asks the remounted one to take focus back.
-  const refocus = useRef(false);
   const song = SONGS.find(s => s.id === songId) ?? SONGS[0];
   const tuning = tuningOf(state);
   // Guitar music sounds an octave below the page; High plays it as written. A route can fail to fit a short or retuned neck.
@@ -74,9 +76,10 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
   // Naming notes from the chord needs a chord, and would point at the answer while a phrase is played back.
   const shown: SongLabels = labels === 'chord' && (!path?.chords.length || recall) ? 'degrees' : labels;
 
-  useEffect(() => { if (!active) { player.stop(); setRecall(null); setFeedback(''); } }, [active]);
+  // Leaving the tab ends a recall by itself: the mode has no recall outside Songs.
+  useEffect(() => { if (!active) { player.stop(); setFeedback(''); } }, [active]);
   // A recall round and the phrases played cleanly belong to one route; the player has stopped for the new one.
-  useEffect(() => { setRecall(null); setFeedback(''); setClean([]); }, [path]);
+  useEffect(() => { recalling.change(() => null); setFeedback(''); setClean([]); }, [path]);
   useEffect(() => () => clearTimeout(missTimer.current), []);
 
   const view = useMemo(() => path && segment ? songView(state, path, segment.study, shown) : undefined, [state, path, segment, shown]);
@@ -95,7 +98,7 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
   const named = (id: string) => path ? describeNote(noteAt(id, tuning), path.root, scaleById(path.scaleId), state.spelling) : undefined;
 
   function go(index: number) { if (path && !recall) player.go(index); }
-  function restart(change: () => void) { player.reset(); change(); setRecall(null); setFeedback(''); setClean([]); }
+  function restart(change: () => void) { player.reset(); change(); recalling.change(() => null); setFeedback(''); setClean([]); }
   function listen() {
     if (!path) return;
     if (player.running) { player.stop(); return; }
@@ -105,16 +108,13 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
 
   function beginRecall(target: Phrase | undefined = phrase) {
     if (!target) return;
-    player.stop();
-    setRecall(startRecall(target.from, target.to));
+    recalling.start(startRecall(target.from, target.to), RECALL_START);
     setCursor(target.from);
     setFeedback('');
   }
   function endRecall() {
-    player.stop();
     if (recall) setCursor(Math.min(recall.at, recall.to));
-    refocus.current = true;
-    setRecall(null);
+    recalling.end();
     setFeedback('');
   }
   function tapRecall(id: string) {
@@ -125,7 +125,7 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
     const wanted = path.notes[recall.at];
     const said = named(id);
     clearTimeout(missTimer.current);
-    setRecall(next);
+    recalling.change(() => next);
     if (result === 'hit') {
       hear(tapped.midi);
       setCursor(recall.at);
@@ -140,7 +140,7 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
     } else {
       if (sound) thud();
       setFeedback(`That's ${said?.name}, the ${said?.interval}. ${next.hinted ? 'The note to play is ringed.' : 'Try again, or hear the phrase.'}`);
-      missTimer.current = setTimeout(() => setRecall(current => current && clearMiss(current)), MISS_SHOWN);
+      missTimer.current = setTimeout(() => recalling.change(clearMiss), MISS_SHOWN);
     }
   }
   // Tapping the next note on the board steps forward; any other note just sounds.
@@ -153,7 +153,7 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
 
   return {
     song, path, phrases, insight, cursor: focus, note, segment, phrase, chord, view, board, register, highFits: !!paths.high, homeForm, speed, labels: shown, backing, loop,
-    loading: !ready, running: player.running, recall, feedback, clean, refocus,
+    loading: !ready, running: player.running, recall, feedback, clean,
     chooseSong: (id: string) => restart(() => setSongId(id)),
     chooseHome: (form: number | null) => restart(() => setHomeForm(form)),
     chooseRegister: (value: Register) => restart(() => setRegister(value)),
@@ -163,9 +163,9 @@ export function useSongs(state: State, sound: boolean, active: boolean, ready: b
     toggleLoop: () => setLoop(on => !on),
     listen, tap, go, stop: player.stop,
     beginRecall, endRecall,
-    hint: () => { setRecall(current => current && recallHint(current)); setFeedback('The note to play is ringed.'); },
+    hint: () => { recalling.change(recallHint); setFeedback('The note to play is ringed.'); },
     hearPhrase: () => { if (recall) play(recall.from, recall.to, false); },
-    recallAgain: () => { if (recall) { player.stop(); setRecall(startRecall(recall.from, recall.to)); setCursor(recall.from); setFeedback(''); } },
+    recallAgain: () => { if (recall) { player.stop(); recalling.change(() => startRecall(recall.from, recall.to)); setCursor(recall.from); setFeedback(''); } },
     recallNext: () => { const next = phrase && phrases[phrase.index + 1]; if (next) beginRecall(next); },
   };
 }
@@ -201,8 +201,6 @@ function NowPanel({ songs, state }: { songs: Songs; state: State }) {
 /** Above the board: pick a song, play or step it, and read the note under the cursor. A recall round takes this place while it runs. */
 export function SongBar({ songs, state }: { songs: Songs; state: State }) {
   const { song, path, cursor, phrase } = songs;
-  const recallButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (songs.refocus.current) { songs.refocus.current = false; recallButton.current?.focus(); } }, []);
   return <section className="song-bar" aria-label="Song player">
     <label className="song-pick"><span className="sr-only">Song</span>
       <select value={song.id} onChange={e => songs.chooseSong(e.target.value)}>{SONGS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
@@ -213,7 +211,7 @@ export function SongBar({ songs, state }: { songs: Songs; state: State }) {
         <button type="button" className="start-button" aria-pressed={songs.running} onClick={songs.listen}><Icon name={songs.running ? 'stop' : 'play'} />{songs.running ? 'Stop' : songs.loop ? 'Loop phrase' : 'Listen'}</button>
         <button type="button" className="icon-button" aria-label="Previous note" disabled={cursor === 0} onClick={() => songs.go(cursor - 1)}><Icon name="previous" /></button>
         <button type="button" className="icon-button" aria-label="Next note" disabled={cursor === path.notes.length - 1} onClick={() => songs.go(cursor + 1)}><Icon name="next" /></button>
-        <button ref={recallButton} type="button" className="text-button song-recall-start" disabled={!phrase} onClick={() => songs.beginRecall()}
+        <button id={RECALL_START} type="button" className="text-button song-recall-start" disabled={!phrase} onClick={() => songs.beginRecall()}
           title="Hide the melody and tap this phrase back from memory"><Icon name="target" />Play it back</button>
       </div>
       <NowPanel songs={songs} state={state} />
@@ -224,12 +222,10 @@ export function SongBar({ songs, state }: { songs: Songs; state: State }) {
 /** A recall round: the phrase is hidden, the player taps it back in order. Laid out like the drill bar it is modelled on. */
 export function RecallBar({ songs }: { songs: Songs }) {
   const { recall, phrase, phrases } = songs;
-  const bar = useRef<HTMLElement>(null);
-  useEffect(() => { bar.current?.focus(); }, []);
   if (!recall) return null;
   const total = recall.to - recall.from + 1;
   const last = !phrase || phrase.index === phrases.length - 1;
-  return <section ref={bar} tabIndex={-1} className={`drill-bar song-recall ${recall.done ? 'is-complete' : ''}`} aria-label="Play it back">
+  return <section className={`drill-bar song-recall ${recall.done ? 'is-complete' : ''}`} aria-label="Play it back">
     <div className="drill-prompt">
       <span className="drill-eyebrow">Play back</span>
       <strong>Phrase {(phrase?.index ?? 0) + 1}</strong>

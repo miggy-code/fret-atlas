@@ -1,30 +1,25 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { describeNote, LOWEST_STRING_CHOICES, noteAt, parseNoteId, pitchName, position, scaleById } from '../core/music';
-import type { Scale, Tuning } from '../core/music';
+import { LOWEST_STRING_CHOICES, noteAt, pitchName, position, scaleById } from '../core/music';
 import { connectedView, connectOffered, loadState, reducer, restoreState, visibleShapes } from '../core/state';
-import type { Action, State } from '../core/state';
+import type { Action } from '../core/state';
 import type { SettingsDelta } from '../core/sync-edit';
 import { notePresentation } from '../core/presentation';
 import { deriveStudy, tuningOf } from '../core/study';
-import type { DrillRequest } from '../core/drill';
 import { levelOf, practicedForms } from '../core/progress';
 import type { Progress } from '../core/progress';
-import { BoardLegend } from './BoardLegend';
-import { ChordDiagram } from './ChordDiagram';
 import { DrillBar, useDrill } from './Drill';
 import { ExploreDeck } from './ExploreDeck';
-import { Fretboard } from './Fretboard';
 import { GuideDialog } from './GuideDialog';
 import { MarksPanel } from './MarksPanel';
 import { PracticeDeck } from './PracticeDeck';
 import { useProgress } from './Progress';
 import { SettingsDialog } from './SettingsDialog';
+import { StudioBoard } from './StudioBoard';
 import { PhraseDeck, usePhrases } from './Phrases';
 import { RecallBar, SongBar, SongDeck, useSongs } from './Songs';
 import { FormBar, KeyScalePicker, StudyControls, StudyOptionsBar, StudyPicker } from './StudyControls';
 import { ModeTabs } from './ModeTabs';
-import type { Tab } from './ModeTabs';
 import { Topbar } from './Topbar';
 import { pluck } from './audio';
 import { useBoardOrientation } from './useBoardOrientation';
@@ -33,6 +28,7 @@ import { useChord } from './useChord';
 import { usePlayback } from './usePlayback';
 import { useAccountChanges, useDevicePreferences, useSavedView } from './usePreferences';
 import { useShare } from './useShare';
+import { useStudioMode } from './useStudioMode';
 
 export interface AccountView {
   settings: Record<string, unknown>;
@@ -49,33 +45,30 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const [state, dispatch] = useReducer(reducer, undefined, () => account ? restoreState(account.settings.view) : loadState());
   const { darkMode, sound, toggleDarkMode, toggleSound, restore: restorePreferences } = useDevicePreferences(account);
   const { storageWorks, matched } = useSavedView(state, darkMode, sound, account);
-  const [mode, setMode] = useState<Tab | 'drill'>('explore');
-  const tab: Tab = mode === 'drill' ? 'practice' : mode;
-  const practicing = mode === 'drill';
+  const guide = useRef<HTMLDialogElement>(null);
+  const guideButton = useRef<HTMLButtonElement>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const studio = useStudioMode({ stopSounds, fallbackFocus: guideButton });
+  const { mode, takeover } = studio;
+  const { tab } = mode;
+  const drilling = takeover === 'drill';
   // A song takes over the board (its key, scale and form) while the Songs tab is open; the saved view is untouched.
-  const singing = mode === 'songs';
+  const singing = tab === 'songs';
   // The melody tabs' chord book and routes are fetched and built when one of them is first opened.
-  const bookReady = useChordBook(mode === 'songs' || mode === 'phrases');
-  const songs = useSongs(state, sound, singing, bookReady);
+  const bookReady = useChordBook(tab === 'songs' || tab === 'phrases');
+  const songs = useSongs(state, sound, singing, bookReady, studio.recall);
   // Drills and songs both set the board themselves, so the study controls step aside for them.
-  const locked = practicing || singing;
+  const locked = drilling || singing;
   // Practice picks its own degrees (intervals from the root), apart from Explore's isolation, so practicing never changes the map.
   // It lives here because the Practice deck unmounts while a drill runs.
   const [practiceDegrees, setPracticeDegrees] = useState<number[]>([0]);
   // The scale Customize notes started from, kept here because the Explore deck unmounts on the Practice tab.
   const [customFrom, setCustomFrom] = useState<string | null>(null);
-  const [request, setRequest] = useState<DrillRequest>();
   const [connecting, setConnecting] = useState(false);
   const [fitNeck, setFitNeck] = useState(false);
-  const [inspected, setInspected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const drillContainer = useRef<HTMLDivElement>(null);
-  const practiceTrigger = useRef('');
-  const guide = useRef<HTMLDialogElement>(null);
-  const guideButton = useRef<HTMLButtonElement>(null);
-  const settings = useRef<HTMLDialogElement>(null);
-  const settingsButton = useRef<HTMLButtonElement>(null);
   const chord = useChord(state, dispatch);
   const { share, manualLink } = useShare(state, notify);
   const orientation = useBoardOrientation();
@@ -96,26 +89,16 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   // Progress tracks the five pentatonic positions, so only Position view counts toward it.
   const family = scale.family;
   const formStudy = family && viewState.studyMode === 'position' ? study : undefined;
-  const drill = useDrill(viewState, study, practicing, sound, round => { if (round.kind === 'form' && formStudy) practiced(formStudy.form, state.root); }, request);
-  useAccountChanges(account, practicing, (settings, saved) => {
+  const drill = useDrill(viewState, study, drilling, sound, round => { if (round.kind === 'form' && formStudy) practiced(formStudy.form, state.root); },
+    mode.tab === 'practice' ? mode.drill?.request : undefined);
+  useAccountChanges(account, drilling, (settings, saved) => {
     matched(settings);
     dispatch({ type: 'restore', value: settings.view });
     restorePreferences(settings);
     progress.restore(saved);
   });
   const playback = usePlayback(sound);
-  // A drill hides every hint that would give the answer away.
-  const boardState = useMemo<State>(() => practicing
-    ? { ...viewState, skeleton: false, ghostForms: false, triad: 'off', marks: [], isolatedTones: [], wholeMap: false, context: false }
-    : viewState, [viewState, practicing]);
 
-  // The controls that start a drill unmount while it runs, so focus returns to the remounted one by id.
-  useEffect(() => {
-    if (practicing) { drillContainer.current?.focus(); return; }
-    if (!practiceTrigger.current) return;
-    (document.getElementById(practiceTrigger.current) ?? guideButton.current)?.focus();
-    practiceTrigger.current = '';
-  }, [practicing]);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
   // Six seconds with a form on screen counts as having seen it.
   useEffect(() => {
@@ -138,22 +121,8 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
       notify(`All five forms of ${pitchName(root, state.spelling)} ${family} practiced`);
     }
   }
+  // Every change of mode stops what is sounding (see useStudioMode).
   function stopSounds() { playback.stop(); chord.stop(); songs.stop(); }
-  // With no request, a drill deals random notes along a string or in the active form.
-  function startFind(next: DrillRequest | undefined, trigger: string) {
-    practiceTrigger.current = trigger;
-    stopSounds();
-    setInspected(null); setRequest(next); setMode('drill');
-  }
-  function endPractice() {
-    stopSounds();
-    setRequest(undefined); setMode('practice');
-  }
-  function chooseTab(next: Tab) {
-    if (practicing) { practiceTrigger.current = ''; endPractice(); }
-    stopSounds();
-    setMode(next);
-  }
   function hearChord() {
     stopSounds();
     if (!sound) { notify('Sound is off. Turn it on in Settings.'); return; }
@@ -200,38 +169,32 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     connected: viewState.studyMode === 'position' && viewState.ghostForms, onConnect: toggleConnections,
   };
   const patternNotice = showPatternNotice && <div className="board-notice" role="status">No patterns fit the current strings and fret range. The notes are still shown.</div>;
-  const drillDeck = practicing && <div id="deck" role="tabpanel" aria-labelledby="practice-tab" ref={drillContainer} tabIndex={-1}>
-    <DrillBar session={drill} onEnd={endPractice} />
+  const recalling = takeover === 'recall';
+  const board = <StudioBoard view={viewState} shapes={shapes} study={study} ghosts={ghosts} scale={scale} fitNeck={fitNeck && !singing}
+    drill={drilling ? drill : undefined} melody={melody} playing={playback.playing} onMark={singing ? songs.tap : markNote}
+    legend={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip }
+      : phrasing ? { chord: phrases.chord?.symbol, grip: phrases.board?.chord?.grip } : undefined} />;
+  // The one deck: the selected tab's panel, or a drill's or recall's prompt, which takes over and sits above the board.
+  const deck = <div id="deck" ref={studio.deck} role="tabpanel" aria-labelledby={`${tab}-tab`} tabIndex={takeover ? -1 : undefined}>
+    {deckOf()}
   </div>;
-  // A song is played from a bar above the board. Playing a phrase back takes over like a drill: its prompt replaces the bar and the deck.
-  const recalling = singing && !!songs.recall;
-  const songBar = singing && (recalling
-    ? <div id="deck" role="tabpanel" aria-labelledby="songs-tab"><RecallBar songs={songs} /></div>
-    : <SongBar songs={songs} state={state} />);
-  const board = <Fretboard state={boardState} shapes={practicing ? [] : shapes} study={study} ghosts={ghosts} fitNeck={fitNeck && !singing} drill={drill.view}
-    song={melody} playing={melody ? melody.current : playback.playing}
-    onMark={practicing ? drill.tap : singing ? songs.tap : markNote} onInspect={practicing ? () => {} : setInspected}>
-    {/* What is on the board and what the pointer is on read together, right under the neck. */}
-    {!practicing && <div className="board-footer">
-      {!recalling && melody?.chord?.grip && <ChordDiagram symbol={melody.chord.symbol} grip={melody.chord.grip} leftHanded={state.leftHanded} />}
-      <BoardLegend state={viewState} shapes={shapes} scale={scale} song={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip }
-        : phrasing ? { chord: phrases.chord?.symbol, grip: phrases.board?.chord?.grip } : undefined} />
-      <NoteInspector inspected={inspected} state={viewState} tuning={tuning} scale={scale} />
-    </div>}
-  </Fretboard>;
-  const deck = !practicing && !recalling && <div id="deck" role="tabpanel" aria-labelledby={`${tab}-tab`}>
-    {tab === 'songs' ? <SongDeck songs={songs} state={state} />
-      : tab === 'phrases' ? <PhraseDeck phrases={phrases} state={viewState} scale={scale} onShowForm={showForm} />
-      : tab === 'practice'
-      ? <PracticeDeck state={viewState} dispatch={dispatch} scale={scale} study={study} family={family} progress={progress.progress}
-        onClearProgress={progress.clear} synced={!!account} chord={{ root: chord.root, kind: chord.kind }} onChord={chord.change}
-        degrees={practiceDegrees} onDegrees={setPracticeDegrees} playing={playback.running}
-        onFindNotes={() => startFind(undefined, 'find-notes')} onFind={startFind} onPlayThrough={() => playForm(true)} />
-      : <ExploreDeck state={viewState} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={setCustomFrom} chord={{
+  function deckOf() {
+    switch (mode.tab) {
+      case 'explore': return <ExploreDeck state={viewState} dispatch={dispatch} scale={scale} customFrom={customFrom} onCustomize={setCustomFrom} chord={{
         kind: chord.kind, root: chord.root, shown: chord.shown, onChange: chord.change, onToggle: chord.toggle, onHear: hearChord,
-      }} />}
-  </div>;
-  const tabs = <ModeTabs tab={tab} onChoose={chooseTab} />;
+      }} />;
+      case 'practice': return mode.drill ? <DrillBar session={drill} onEnd={studio.endDrill} />
+        : <PracticeDeck state={viewState} dispatch={dispatch} scale={scale} study={study} family={family} progress={progress.progress}
+          onClearProgress={progress.clear} synced={!!account} chord={{ root: chord.root, kind: chord.kind }} onChord={chord.change}
+          degrees={practiceDegrees} onDegrees={setPracticeDegrees} playing={playback.running}
+          onFindNotes={() => studio.startDrill(undefined, 'find-notes')} onFind={studio.startDrill} onPlayThrough={() => playForm(true)} />;
+      case 'songs': return mode.recall ? <RecallBar songs={songs} /> : <SongDeck songs={songs} state={state} />;
+      case 'phrases': return <PhraseDeck phrases={phrases} state={viewState} scale={scale} onShowForm={showForm} />;
+    }
+  }
+  // Above the board: a takeover's prompt, else a song's player, else (on a phone, where it sticks to the board) the form bar.
+  const above = takeover ? deck : singing ? <SongBar songs={songs} state={state} /> : vertical && <FormBar {...studyProps} />;
+  const tabs = <ModeTabs tab={tab} onChoose={studio.chooseTab} />;
 
   return <>
     <main className="workspace" data-orientation={orientation}>
@@ -247,30 +210,22 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
           </div>
           {!vertical && tabs}
         </div>
-        {vertical
-          // A phone reads top to bottom: pick key, scale and view, then the form attached to the board, then the board,
-          // then everything secondary. The form bar (or the drill prompt) sticks while a long neck scrolls under it.
-          ? <>
-            {!locked && <section className="study-controls" aria-label="Study controls"><StudyPicker {...studyProps} /></section>}
-            {patternNotice}
-            <div className="board-stage">
-              {practicing ? drillDeck : singing ? songBar : <FormBar {...studyProps} />}
-              {board}
-            </div>
-            {!locked && <StudyOptionsBar {...studyProps} />}
-            {tabs}
-            {deck}
-          </>
-          : <>
-            {!locked && <StudyControls {...studyProps} />}
-            {patternNotice}
-            {drillDeck}
-            {!vertical && songBar}
-            {!singing && (state.studyMode === 'diagonal' || state.studyMode === 'all')
-              && <button className={`fit-neck ${state.frets > 17 ? 'long-neck' : ''}`} type="button" aria-pressed={fitNeck} onClick={() => setFitNeck(value => !value)}>Fit neck to screen</button>}
-            {board}
-            {deck}
-          </>}
+        {/* A wide screen keeps key, scale and the tabs in the heading and every study control above the board. A phone reads
+            top to bottom: key, scale and view, then the board with what is above it stuck to its top while a long neck
+            scrolls under it, then the options, the tabs and the deck. */}
+        {!locked && (vertical
+          ? <section className="study-controls" aria-label="Study controls"><StudyPicker {...studyProps} /></section>
+          : <StudyControls {...studyProps} />)}
+        {patternNotice}
+        <BoardStage sticky={vertical}>
+          {above}
+          {!vertical && !singing && (state.studyMode === 'diagonal' || state.studyMode === 'all')
+            && <button className={`fit-neck ${state.frets > 17 ? 'long-neck' : ''}`} type="button" aria-pressed={fitNeck} onClick={() => setFitNeck(value => !value)}>Fit neck to screen</button>}
+          {board}
+        </BoardStage>
+        {vertical && !locked && <StudyOptionsBar {...studyProps} />}
+        {vertical && tabs}
+        {!takeover && deck}
       </section>
       {!singing && <MarksPanel state={state} dispatch={dispatch} scale={scale} tuning={tuning} />}
       {manualLink && <label className="manual-link">View link<input readOnly value={manualLink} onFocus={e => e.target.select()} /></label>}
@@ -285,20 +240,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   </>;
 }
 
-type InspectorProps = { inspected: string | null; state: State; tuning: Tuning; scale: Scale };
-
-/** Names the note under the pointer (or the last one tapped), and says how to mark one while nothing is chosen. */
-function NoteInspector({ inspected, state, tuning, scale }: InspectorProps) {
-  const [string, fret] = inspected ? parseNoteId(inspected) : [];
-  const note = inspected ? describeNote(noteAt(inspected, tuning), state.root, scale, state.spelling) : undefined;
-  return <div className="note-inspector" role="status" aria-live="polite">{note
-    ? <>
-      <strong>{note.name}<small>{note.octave}</small></strong><span>Degree {note.interval}</span><span>String {string} · {fret === 0 ? 'Open' : `Fret ${fret}`}</span>
-      {state.marks.includes(inspected!) && <em>Marked</em>}
-    </>
-    : <>
-      <span className="pointer-hint">Hover a note for its name. Click to mark it.</span>
-      <span className="touch-hint">Tap a note to mark it.</span>
-      <span className="keyboard-hint"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move <span>·</span> <kbd>enter</kbd> mark</span>
-    </>}</div>;
+/** On a phone the board and what is above it share a box, so the bar above can stick while the neck scrolls under it. */
+function BoardStage({ sticky, children }: { sticky: boolean; children: ReactNode }) {
+  return sticky ? <div className="board-stage">{children}</div> : children;
 }
