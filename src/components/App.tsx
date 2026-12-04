@@ -1,24 +1,21 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { describeNote, LOWEST_STRING_CHOICES, noteAt, parseNoteId, pitchName, position, scaleById } from '../core/music';
-import type { Scale, Tuning } from '../core/music';
+import { LOWEST_STRING_CHOICES, noteAt, pitchName, position, scaleById } from '../core/music';
 import { connectedView, connectOffered, loadState, reducer, restoreState, visibleShapes } from '../core/state';
-import type { Action, State } from '../core/state';
+import type { Action } from '../core/state';
 import type { SettingsDelta } from '../core/sync-edit';
 import { notePresentation } from '../core/presentation';
 import { deriveStudy, tuningOf } from '../core/study';
 import { levelOf, practicedForms } from '../core/progress';
 import type { Progress } from '../core/progress';
-import { BoardLegend } from './BoardLegend';
-import { ChordDiagram } from './ChordDiagram';
 import { DrillBar, useDrill } from './Drill';
 import { ExploreDeck } from './ExploreDeck';
-import { Fretboard } from './Fretboard';
 import { GuideDialog } from './GuideDialog';
 import { MarksPanel } from './MarksPanel';
 import { PracticeDeck } from './PracticeDeck';
 import { useProgress } from './Progress';
 import { SettingsDialog } from './SettingsDialog';
+import { StudioBoard } from './StudioBoard';
 import { PhraseDeck, usePhrases } from './Phrases';
 import { RecallBar, SongBar, SongDeck, useSongs } from './Songs';
 import { FormBar, KeyScalePicker, StudyControls, StudyOptionsBar, StudyPicker } from './StudyControls';
@@ -70,7 +67,6 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   const [customFrom, setCustomFrom] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [fitNeck, setFitNeck] = useState(false);
-  const [inspected, setInspected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const chord = useChord(state, dispatch);
@@ -102,12 +98,6 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     progress.restore(saved);
   });
   const playback = usePlayback(sound);
-  // A drill hides every hint that would give the answer away.
-  const boardState = useMemo<State>(() => drilling
-    ? { ...viewState, skeleton: false, ghostForms: false, triad: 'off', marks: [], isolatedTones: [], wholeMap: false, context: false }
-    : viewState, [viewState, drilling]);
-  // A drill starts with nothing inspected.
-  if (drilling && inspected) setInspected(null);
 
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
   // Six seconds with a form on screen counts as having seen it.
@@ -180,17 +170,10 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   };
   const patternNotice = showPatternNotice && <div className="board-notice" role="status">No patterns fit the current strings and fret range. The notes are still shown.</div>;
   const recalling = takeover === 'recall';
-  const board = <Fretboard state={boardState} shapes={drilling ? [] : shapes} study={study} ghosts={ghosts} fitNeck={fitNeck && !singing} drill={drill.view}
-    song={melody} playing={melody ? melody.current : playback.playing}
-    onMark={drilling ? drill.tap : singing ? songs.tap : markNote} onInspect={drilling ? () => {} : setInspected}>
-    {/* What is on the board and what the pointer is on read together, right under the neck. */}
-    {!drilling && <div className="board-footer">
-      {!recalling && melody?.chord?.grip && <ChordDiagram symbol={melody.chord.symbol} grip={melody.chord.grip} leftHanded={state.leftHanded} />}
-      <BoardLegend state={viewState} shapes={shapes} scale={scale} song={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip }
-        : phrasing ? { chord: phrases.chord?.symbol, grip: phrases.board?.chord?.grip } : undefined} />
-      <NoteInspector inspected={inspected} state={viewState} tuning={tuning} scale={scale} />
-    </div>}
-  </Fretboard>;
+  const board = <StudioBoard view={viewState} shapes={shapes} study={study} ghosts={ghosts} scale={scale} fitNeck={fitNeck && !singing}
+    drill={drilling ? drill : undefined} melody={melody} playing={playback.playing} onMark={singing ? songs.tap : markNote}
+    legend={singing && !recalling ? { chord: songs.chord?.chord.symbol, grip: songs.board?.chord?.grip }
+      : phrasing ? { chord: phrases.chord?.symbol, grip: phrases.board?.chord?.grip } : undefined} />;
   // The one deck: the selected tab's panel, or a drill's or recall's prompt, which takes over and sits above the board.
   const deck = <div id="deck" ref={studio.deck} role="tabpanel" aria-labelledby={`${tab}-tab`} tabIndex={takeover ? -1 : undefined}>
     {deckOf()}
@@ -263,22 +246,4 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
     <SettingsDialog dialog={settings} onClose={() => settingsButton.current?.focus()} state={state} dispatch={dispatch}
       darkMode={darkMode} onDarkMode={toggleDarkMode} sound={sound} onSound={toggleSound} />
   </>;
-}
-
-type InspectorProps = { inspected: string | null; state: State; tuning: Tuning; scale: Scale };
-
-/** Names the note under the pointer (or the last one tapped), and says how to mark one while nothing is chosen. */
-function NoteInspector({ inspected, state, tuning, scale }: InspectorProps) {
-  const [string, fret] = inspected ? parseNoteId(inspected) : [];
-  const note = inspected ? describeNote(noteAt(inspected, tuning), state.root, scale, state.spelling) : undefined;
-  return <div className="note-inspector" role="status" aria-live="polite">{note
-    ? <>
-      <strong>{note.name}<small>{note.octave}</small></strong><span>Degree {note.interval}</span><span>String {string} · {fret === 0 ? 'Open' : `Fret ${fret}`}</span>
-      {state.marks.includes(inspected!) && <em>Marked</em>}
-    </>
-    : <>
-      <span className="pointer-hint">Hover a note for its name. Click to mark it.</span>
-      <span className="touch-hint">Tap a note to mark it.</span>
-      <span className="keyboard-hint"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move <span>·</span> <kbd>enter</kbd> mark</span>
-    </>}</div>;
 }
