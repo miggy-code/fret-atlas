@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { describeNote, LOWEST_STRING_CHOICES, pitchName, position, scaleById } from '../core/music';
+import { describeNote, LOWEST_STRING_CHOICES, noteAt, parseNoteId, pitchName, position, scaleById } from '../core/music';
 import type { Scale, Tuning } from '../core/music';
 import { connectedView, connectOffered, loadState, reducer, restoreState, visibleShapes } from '../core/state';
 import type { Action, State } from '../core/state';
@@ -175,7 +175,7 @@ export function App({ accountMenu, account }: { accountMenu?: ReactNode; account
   }
   function markNote(id: string) {
     dispatch({ type: 'mark', id });
-    if (sound) pluck(position(...(id.split(':').map(Number) as [number, number]), tuning).midi);
+    if (sound) pluck(noteAt(id, tuning).midi);
   }
   // A form plays the way it is fingered: low string to high, each string left to right.
   // Listening is part of Explore; only a play-through from Practice counts toward progress.
@@ -289,8 +289,8 @@ type InspectorProps = { inspected: string | null; state: State; tuning: Tuning; 
 
 /** Names the note under the pointer (or the last one tapped), and says how to mark one while nothing is chosen. */
 function NoteInspector({ inspected, state, tuning, scale }: InspectorProps) {
-  const [string, fret] = inspected ? inspected.split(':').map(Number) : [];
-  const note = inspected ? describeNote(position(string, fret, tuning), state.root, scale, state.spelling) : undefined;
+  const [string, fret] = inspected ? parseNoteId(inspected) : [];
+  const note = inspected ? describeNote(noteAt(inspected, tuning), state.root, scale, state.spelling) : undefined;
   return <div className="note-inspector" role="status" aria-live="polite">{note
     ? <>
       <strong>{note.name}<small>{note.octave}</small></strong><span>Degree {note.interval}</span><span>String {string} · {fret === 0 ? 'Open' : `Fret ${fret}`}</span>

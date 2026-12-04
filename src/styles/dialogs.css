@@ -1,6 +1,6 @@
 /* Guide and Settings share one dialog frame. */
-.guide-dialog { width: calc(100% - 36px); max-width: 610px; max-height: calc(100dvh - 40px); padding: 0; border: 1px solid var(--dialog-border); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px #1b2d4933; }
-.guide-dialog::backdrop { background: #142d4277; backdrop-filter: blur(3px); }
+.guide-dialog { width: calc(100% - 36px); max-width: 610px; max-height: calc(100dvh - 40px); padding: 0; border: 1px solid var(--dialog-border); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--dialog-shadow); }
+.guide-dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(3px); }
 .guide-content { padding: 28px 32px; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dialog-heading h2 { margin: 0; font-size: 24px; letter-spacing: -.5px; }

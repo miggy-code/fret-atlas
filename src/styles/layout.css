@@ -28,7 +28,7 @@
 .mode-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 18px; border-radius: 7px; color: var(--muted); font-size: 14px; font-weight: 500; }
 .mode-tabs button svg { width: 16px; height: 16px; }
 .mode-tabs button:hover { color: var(--ink); }
-.mode-tabs button[aria-selected=true] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px #2446541a; }
+.mode-tabs button[aria-selected=true] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px var(--lift-shadow); }
 .mode-tabs button[aria-selected=true] svg { color: var(--root); }
 #deck { animation: deck-in .22s ease-out; }
 @keyframes deck-in { from { opacity: 0; transform: translateX(12px); } }
@@ -41,12 +41,12 @@
 .marks-title h2 { margin: 0; font-size: 14px; font-weight: 500; }
 .marks-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .marks-list button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--mark-chip-border); border-radius: 6px; background: var(--mark-chip-bg); color: var(--mark-chip-ink); }
-.marks-list button > span { color: #817156; font-size: 13px; }
+.marks-list button > span { color: var(--mark-detail-ink); font-size: 13px; }
 .marks-list button:hover { background: var(--mark-chip-hover-bg); }
-.marks-list svg { width: 14px; height: 14px; color: #9b8663; }
+.marks-list svg { width: 14px; height: 14px; color: var(--mark-icon); }
 
 .page-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 2px 0; color: var(--muted); font-size: 12px; }
-.toast { position: fixed; z-index: 50; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 13px 20px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); font-size: 14px; box-shadow: 0 4px 18px #172c4030; animation: toast-in .2s cubic-bezier(.2, .9, .3, 1); }
+.toast { position: fixed; z-index: 50; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 13px 20px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); font-size: 14px; box-shadow: var(--popover-shadow); animation: toast-in .2s cubic-bezier(.2, .9, .3, 1); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 .manual-link { display: flex; align-items: center; gap: 14px; padding: 12px 0; font-size: 14px; }

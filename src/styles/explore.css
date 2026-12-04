@@ -7,7 +7,7 @@
 .label-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .note-view-bar .segmented { flex-wrap: wrap; }
 /* Note view and Colors keep a quiet raised chip; the previews carry the color. */
-.note-view-bar .segmented button.active { border-color: var(--on-border); background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px #2446541a; }
+.note-view-bar .segmented button.active { border-color: var(--on-border); background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--lift-shadow); }
 .view-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--root); }
 /* Drawn previews: three charms in their degree colors, and three dots per color scheme. */
 .view-charms { width: 38px; height: 12px; }
@@ -35,11 +35,11 @@
 .tone-chip strong { font-size: 16px; font-weight: 600; }
 .tone-chip > span { padding-left: 10px; border-left: 1px solid var(--chip-divider); color: var(--muted); font-size: 13px; }
 .tone-chip.root { color: var(--root); }
-.tone-chip.root > span { border-left-color: #efc2c8; }
+.tone-chip.root > span { border-left-color: var(--tone-root-divider); }
 .tone-chip.added { color: var(--added); }
-.tone-chip.added > span { border-left-color: #c9deef; }
+.tone-chip.added > span { border-left-color: var(--tone-added-divider); }
 .custom .tone-chip { min-width: 40px; padding: 8px; }
-.custom .tone-chip.selected { border-color: #314e5d; background: var(--custom-pick-bg); color: #fff; }
+.custom .tone-chip.selected { border-color: var(--custom-pick-bg); background: var(--custom-pick-bg); color: var(--on-custom-pick); }
 /* Scale degree isolation */
 .tone-chip.scale-tone-chip { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease; }
 .tone-chip.scale-tone-chip:hover { border-color: var(--focus); box-shadow: 0 4px 12px rgba(0, 0, 0, .08); transform: translateY(-2px); }

@@ -23,7 +23,7 @@
 .nut { stroke: var(--nut); stroke-width: 5; }
 .guitar-string { stroke: var(--string); }
 .string-name { fill: var(--string-label); font-size: 12px; font-weight: 600; }
-.inlay { fill: #8fa7b3; }
+.inlay { fill: var(--inlay); }
 .has-patterns .guitar-string { opacity: .6; }
 .has-patterns .fret-wire { opacity: .7; }
 .warp-guide { pointer-events: none; }
@@ -53,13 +53,13 @@
 .note-node { --marker: var(--note-marker); --marker-fill: var(--note-fill); --label: var(--note-label); opacity: 1; outline: none; cursor: pointer; }
 .note-node.root { --marker: var(--root); --marker-fill: var(--root); --label: var(--root-label); }
 .note-node.added { --marker: var(--added); --marker-fill: var(--added-fill); --label: var(--added); }
-.note-node.context { --marker: var(--context-marker); --marker-fill: var(--context-fill); --label: #fff; }
+.note-node.context { --marker: var(--context-marker); --marker-fill: var(--context-fill); --label: var(--context-label); }
 .note-node.skeleton { --marker: var(--skeleton-marker); --marker-fill: var(--skeleton-marker); --label: var(--skeleton-label); }
 .note-node.context.is-triad { --marker: var(--triad); --marker-fill: var(--context-triad-fill); --label: var(--context-triad-label); }
 .has-patterns .note-node.skeleton:not(.is-triad):not(.degree-colored):not(.third):not(.fifth):not(.lucky-charm) { --marker: var(--muted); --marker-fill: var(--core); --label: var(--surface); }
 /* Continuation tones on a diagonal run stay hollow so the blocks read first. */
 .has-patterns .note-node.is-run:not(.is-triad):not(.degree-colored):not(.third):not(.fifth):not(.lucky-charm) { --marker: var(--core); --marker-fill: var(--neck); --label: var(--core); }
-.note-node.degree-colored, .note-node.third, .note-node.fifth, .note-node.lucky-charm[data-charm-degree] { --marker: #34424e; --marker-fill: var(--degree-color); --label: #14202a; }
+.note-node.degree-colored, .note-node.third, .note-node.fifth, .note-node.lucky-charm[data-charm-degree] { --marker: var(--degree-marker); --marker-fill: var(--degree-color); --label: var(--degree-ink); }
 /* Chord tones keep their own two colors, so they stand out from the scale-degree palette. */
 .note-node.third { --marker-fill: var(--chord-third); }
 .note-node.fifth { --marker-fill: var(--chord-fifth); }
@@ -78,7 +78,7 @@
 .note-node.is-ghost .note-symbol { opacity: .45; }
 .note-node.is-run .note-face { stroke-width: 1.75; }
 .triad-halo { fill: none; stroke: var(--triad); stroke-width: 2.5; stroke-linecap: round; opacity: .9; pointer-events: none; }
-.root-center { fill: #fff; stroke: #d7e9ff; stroke-width: 1; }
+.root-center { fill: var(--root-center); stroke: var(--root-center-stroke); stroke-width: 1; }
 .note-label { fill: var(--label); font-size: var(--note-label-size); font-weight: 600; letter-spacing: -.3px; }
 .note-interval { fill: var(--label); font-size: 12px; font-weight: 500; opacity: .75; }
 .focus-ring { fill: none; stroke: var(--focus); stroke-width: 2; opacity: 0; pointer-events: none; }
@@ -145,7 +145,7 @@
 }
 .legend-items { display: flex; flex-wrap: wrap; gap: 16px; color: var(--quiet-ink); font-size: 12px; }
 .legend-items > span { display: flex; align-items: center; gap: 8px; }
-.legend-note { display: inline-block; width: 12px; height: 12px; border: 1px solid #a6b8c1; border-radius: 3px; background: var(--legend-fill); }
+.legend-note { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--note-marker); border-radius: 3px; background: var(--legend-fill); }
 .legend-note.added { border: 1px dashed var(--added); }
 .legend-note.marked { border: 1.5px solid var(--mark); }
 .legend-note.run { border: 1.75px solid var(--core); border-radius: 50%; background: var(--neck); }

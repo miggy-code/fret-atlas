@@ -30,23 +30,28 @@
   --panel-ink: var(--ink);
   --kbd-bg: #f8fafb; --kbd-border: #d5e0e6;
   --chip-divider: #d5dfe5; --isolate-glow: rgba(40, 99, 212, .18);
-  --custom-pick-bg: #314e5d;
+  --custom-pick-bg: #314e5d; --on-custom-pick: #fff;
+  --tone-root-divider: #efc2c8; --tone-added-divider: #c9deef;
   --mark-chip-bg: #fcfaf6; --mark-chip-border: #ddceb5; --mark-chip-ink: var(--ink); --mark-chip-hover-bg: #f5eddf;
   --notice-bg: #fcf8f1; --notice-border: #e4d3ba; --notice-ink: #78613a;
+  --mark-detail-ink: #817156; --mark-icon: #9b8663;
   --dialog-border: #c8d2da; --guide-ink: #60727f; --guide-note-ink: #6c7c87;
   --board-shadow: none;
   --popover-shadow: 0 4px 18px #172c4030;
+  --dialog-shadow: 0 24px 70px #1b2d4933; --backdrop: #142d4277; --lift-shadow: #2446541a;
   --disabled-ink: #788791; --toggle-border: #96aeb9; --separator: #9aadb7;
   --scroll-thumb: #9aacb8; --scroll-track: #edf1f4; --toast-bg: #263f49; --toast-ink: #fff;
   /* Selects draw one chevron in the muted ink of their theme. */
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23637681' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
 
   /* Fretboard */
-  --fret-label: #5c7380; --string-label: #617c89; --fret-wire: #d8cebf; --nut: #b3a283; --string: #a39d94;
+  --fret-label: #5c7380; --string-label: #617c89; --fret-wire: #d8cebf; --nut: #b3a283; --string: #a39d94; --inlay: #8fa7b3;
   --legend-fill: #fff; --ghost-opacity: .55; --tooltip-shadow: rgba(0, 0, 0, .12);
   --note-marker: #a6b8c1; --note-fill: #fff; --note-label: var(--core);
-  --root-label: #fff; --added-fill: #f9fcff;
-  --context-marker: #657e8c; --context-fill: #657e8c;
+  --root-label: #fff; --added-fill: #f9fcff; --root-center: #fff; --root-center-stroke: #d7e9ff;
+  --context-marker: #657e8c; --context-fill: #657e8c; --context-label: #fff;
+  /* Degree and chord-tone markers keep bright fills in both themes, so their outline stays dark in both. */
+  --degree-marker: #34424e;
   --skeleton-marker: var(--core); --skeleton-label: var(--surface);
   --context-triad-fill: #f0f7f3; --context-triad-label: #326853;
 }
@@ -72,11 +77,14 @@ html[data-theme='dark'] {
   --kbd-bg: #22343e; --kbd-border: #3a505c;
   --isolate-glow: rgba(136, 199, 255, .25);
   --custom-pick-bg: #315c6d;
+  --tone-root-divider: color-mix(in srgb, var(--root) 40%, var(--surface)); --tone-added-divider: color-mix(in srgb, var(--added) 40%, var(--surface));
   --mark-chip-bg: #2a2923; --mark-chip-border: #6f5c39; --mark-chip-ink: #e2d3b5; --mark-chip-hover-bg: #3a3528;
   --notice-bg: #302920; --notice-border: #67553a; --notice-ink: #ebd0a2;
+  --mark-detail-ink: #b8a27c; --mark-icon: #a08b67;
   --dialog-border: var(--line); --guide-ink: var(--muted); --guide-note-ink: var(--muted);
   --board-shadow: 0 8px 32px #0000002b;
   --popover-shadow: 0 4px 18px #00000066;
+  --dialog-shadow: 0 24px 70px #00000080; --backdrop: #000000a6; --lift-shadow: #00000040;
   --disabled-ink: #76858e; --toggle-border: #5f7783; --separator: #5a6a73;
   --scroll-thumb: #4b5a63; --scroll-track: #1b2125; --toast-bg: #e5e9ec; --toast-ink: #16242c;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239ca8b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
