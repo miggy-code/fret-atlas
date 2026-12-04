@@ -3,8 +3,8 @@ body { margin: 0; min-width: 320px; background: var(--page); }
 button, input, select { font: inherit; color: inherit; }
 button, summary, select, input[type=checkbox] { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; border: 0; background: none; }
-button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
-button:disabled { color: var(--disabled-ink); }
+button:disabled, button[aria-disabled=true], select:disabled, input:disabled { cursor: not-allowed; }
+button:disabled, button[aria-disabled=true] { color: var(--disabled-ink); }
 a { color: inherit; }
 button, select, summary, input { outline-offset: 4px; }
 :focus-visible { outline: 2px solid var(--focus); }

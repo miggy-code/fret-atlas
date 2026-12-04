@@ -1,11 +1,13 @@
+import { useId } from 'react';
 import type { RefObject } from 'react';
 import { Icon } from './controls';
 
 export function GuideDialog({ dialog, onClose }: { dialog: RefObject<HTMLDialogElement | null>; onClose: () => void }) {
   const close = () => dialog.current?.close();
-  return <dialog ref={dialog} className="guide-dialog" onClose={onClose} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+  const titleId = useId();
+  return <dialog ref={dialog} className="guide-dialog" aria-labelledby={titleId} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="guide-content">
-      <div className="dialog-heading"><h2>Read the relationships.</h2><button className="icon-button" aria-label="Close guide" onClick={close}><Icon name="close" /></button></div>
+      <div className="dialog-heading"><h2 id={titleId}>Read the relationships.</h2><button className="icon-button" aria-label="Close guide" onClick={close}><Icon name="close" /></button></div>
       <dl>
         <dt>Study one form at a time.</dt>
         <dd>Rectangles connect two rows of notes three frets apart. Stacks connect three rows of notes two frets apart. Use Position for a complete playing position, Shape for a single rectangle or stack, Diagonal for a chain of the same shape, and Whole neck to see every pattern at once. The arrows and the 1–5 picker step through the forms on this neck.</dd>

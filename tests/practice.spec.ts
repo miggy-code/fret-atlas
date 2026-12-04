@@ -173,7 +173,7 @@ test('connecting ends when the scale stops offering it, and never leaves a disab
   await views.getByRole('button', { name: 'Shape', exact: true }).click();
   await page.getByRole('button', { name: 'Connect positions' }).click();
   await page.getByRole('button', { name: 'Customize notes' }).click();
-  await expect(views.locator('button[aria-pressed=true]:disabled')).toHaveCount(0);
+  await expect(views.locator('button[aria-pressed=true][aria-disabled=true]')).toHaveCount(0);
   await expect(views.getByRole('button', { name: 'Whole neck', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /^Back to / }).click();
   await expect(page.getByRole('button', { name: 'Connect positions' })).toHaveAttribute('aria-pressed', 'false');

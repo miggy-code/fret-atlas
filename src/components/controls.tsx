@@ -31,7 +31,8 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
     el.scrollLeft += chosen.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - chosen.offsetWidth) / 2;
   }, [value]);
   return <div ref={strip} className="segmented" role="group" aria-label={label}>
-    {options.map(option => <button key={option.value} type="button" aria-pressed={value === option.value} className={value === option.value ? 'active' : ''} disabled={option.disabled} title={option.hint} onClick={() => onChange(option.value)}>{option.label}</button>)}
+    {/* An unavailable option stays focusable (aria-disabled, not disabled) so keyboard and screen reader users can find it and hear why. */}
+    {options.map(option => <button key={option.value} type="button" aria-pressed={value === option.value} className={value === option.value ? 'active' : ''} aria-disabled={option.disabled || undefined} title={option.hint} onClick={() => { if (!option.disabled) onChange(option.value); }}>{option.label}</button>)}
   </div>;
 }
 

@@ -529,3 +529,23 @@ test('the heading, view caption, board footer and panel summaries describe the c
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('.note-inspector')).toHaveCount(0);
 });
+
+test('the guide dialog is announced by its heading', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Guide', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Read the relationships.' })).toBeVisible();
+});
+
+test('an unavailable study view can still be reached by keyboard and says why, without being chosen', async ({ page }) => {
+  await page.goto('/');
+  const views = page.getByRole('group', { name: 'Study view' });
+  const nps = views.getByRole('button', { name: '3 notes/string', exact: true });
+  await expect(nps).toBeDisabled();
+  await expect(nps).toHaveAccessibleDescription('Requires a seven-note scale');
+  await views.getByRole('button', { name: 'One string', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(nps).toBeFocused();
+  await page.keyboard.press('Enter');
+  await nps.click({ force: true });
+  await expect(nps).toHaveAttribute('aria-pressed', 'false');
+});

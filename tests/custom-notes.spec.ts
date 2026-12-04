@@ -46,7 +46,7 @@ test('the selected study view is never a disabled one', async ({ page }) => {
   await page.getByRole('button', { name: 'Customize notes' }).click();
   const views = page.getByRole('group', { name: 'Study view' });
   await expect(views.getByRole('button', { name: 'Whole neck' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(views.locator('button[aria-pressed=true]:disabled')).toHaveCount(0);
+  await expect(views.locator('button[aria-pressed=true][aria-disabled=true]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear' }).click();
-  await expect(views.locator('button[aria-pressed=true]:disabled')).toHaveCount(0);
+  await expect(views.locator('button[aria-pressed=true][aria-disabled=true]')).toHaveCount(0);
 });

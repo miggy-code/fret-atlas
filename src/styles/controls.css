@@ -14,8 +14,8 @@ select:hover:not(:disabled) { border-color: var(--field-hover-border); }
 .segmented { display: inline-flex; align-items: stretch; gap: 3px; padding: 3px; border: 1px solid var(--segment-border); border-radius: 8px; background: var(--segment-bg); }
 .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 36px; padding: 7px 12px; border: 1px solid transparent; border-radius: 5px; color: var(--segment-ink); font-size: 13px; white-space: nowrap; }
 .segmented button.active { border-color: var(--segment-active-border); background: var(--segment-active-bg); color: var(--segment-active-ink); font-weight: 600; }
-.segmented button:hover:not(:disabled):not(.active) { background: var(--segment-hover-bg); color: var(--ink); }
-.segmented button:disabled { opacity: .38; }
+.segmented button:hover:not([aria-disabled=true]):not(.active) { background: var(--segment-hover-bg); color: var(--ink); }
+.segmented button[aria-disabled=true] { opacity: .38; }
 .shape-icon { display: inline-block; width: 19px; height: 12px; border: 1.5px solid var(--rectangle); border-radius: 1px; }
 .shape-icon.stack { width: 13px; height: 18px; border-color: var(--stack); }
 
